@@ -1,0 +1,39 @@
+# Environment variables
+.env
+
+# Configuration (optional - uncomment if you want to keep config private)
+# config.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+processed_tweets.json
+processed_tweets.json.backup
+tweet_tracker.db
+tweet_tracker.db-journal
+
+# Logs
+*.log
+automation.log
+
+# OS
+.DS_Store
+Thumbs.db

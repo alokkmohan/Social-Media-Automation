@@ -1,0 +1,27 @@
+# Twitter-Facebook Automation Configuration
+
+monitoring:
+  poll_interval: 60  # seconds
+  max_tweets_per_check: 10
+  retry_attempts: 3
+  retry_delay: 5  # seconds
+
+content_filtering:
+  max_length: 5000
+  hashtag_limit: 10
+  require_media: false
+  custom_prefix: "📱 From @{username}:"
+  custom_suffix: "#AutoPosted"
+  blacklist_keywords:
+    - "spam"
+    - "advertisement"
+
+health_monitoring:
+  alert_email: "your-email@example.com"
+  max_consecutive_failures: 5
+  max_silence_hours: 24
+  cleanup_old_records_days: 90
+
+rate_limiting:
+  posts_per_hour: 20
+  delay_between_posts: 3  # seconds
