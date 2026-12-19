@@ -69,7 +69,7 @@ si photo me, aur ye bhi jo news jis rajya se judi ho uski bhasha me jaye, intern
 - रूप (`decideNewsStyle_`, NewsStyles.js; `CFG.NEWS_STYLE_MODE: 'auto'`, पुराना क्रम चाहिए तो `'pattern'`): 1-2 ब्योरे वाले
   card = **photo**; 3 या ज़्यादा = **reel**; 4 या ज़्यादा और सूची/रैंकिंग/नीलामी/नतीजे = **album**। बयान वाला card पहले जैसा
   (सिर्फ़ हिंदी में)। Photo कम हों तो `finalNewsStyle_` पहले जैसा बदलता है।
-- भाषा (`newsLanguageFor_`, NewsLang.js; `CFG.NEWS_LANG_MODE: 'auto'`, सब हिंदी चाहिए तो `'hindi'`): Google News शीर्षक में
+- भाषा (`newsLanguageFor_`, NewsLang.js; `CFG.NEWS_LANG_MODE: 'auto'`, सब हिंदी चाहिए तो `'hindi'`; fonts जाँचने के लिए editor में **previewLanguageSlides**, कुछ post नहीं करता): Google News शीर्षक में
   कोई विदेशी देश/नेता हो और भारत का कोई ज़िक्र न हो = **English**; मुख्य शीर्षक में किसी राज्य का नाम/राजधानी/बड़ा शहर हो
   (या दूसरे दो शीर्षकों में) और भारत/केंद्र/संसद/टीम इंडिया जैसा राष्ट्रीय शब्द न हो = **उस राज्य की भाषा**; बाक़ी = हिंदी।
   महाराष्ट्र मराठी, गुजरात गुजराती, पंजाब पंजाबी, बंगाल व त्रिपुरा बांग्ला, असम असमिया, ओडिशा ओड़िया, तमिलनाडु व पुडुचेरी तमिल,

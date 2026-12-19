@@ -159,3 +159,32 @@ function L_(key, lang) {
 function langFont_(lang) {
   return (LANGS[lang || RENDER_LANG_] || LANGS.hi).font;
 }
+
+/**
+ * Run from the editor: draws the latest news post's slides again in Tamil, Bangla, Gujarati and English, with sample
+ * text made of each language's labels, to check fonts and fit. Logs the Drive folder. Posts nothing.
+ */
+function previewLanguageSlides() {
+  const info = logRows_().reverse().find(r => r.folderId && /^hourly/.test(String(r.tier || '')));
+  if (!info) throw new Error('No news post found in the log.');
+  const base = readPost_(DriveApp.getFolderById(String(info.folderId)));
+  const folder = postFolder_('language-preview');
+  ['ta', 'bn', 'gu', 'en'].forEach(lang => {
+    const L = k => L_(k, lang);
+    const story = Object.assign({}, base.story, {
+      lang: lang, slug: 'preview-' + lang, pill: L('latest'),
+      head: L('tagline') + ', ' + L('full') + '?', head_marked: '[[' + L('tagline') + ']], ' + L('full') + '?',
+      sub: L('shock'), background_title: L('full') + '?', background: [L('tagline') + '।', L('comment') + '।'],
+      shock: L('shock') + '।', news_title: L('latest') + '?', news: [L('tagline') + '।', L('comment') + '।', L('swipe')],
+      q: L('comment') + '?',
+    });
+    ['reel', 'photo'].forEach(style => {
+      const post = Object.assign({}, base, { format: 'single', style: style, story: story });
+      const out = renderPost_(post, folder);
+      out.images.forEach((b, i) => folder.createFile(b.copyBlob().setName(`${lang}-${style}-${i + 1}.png`)));
+      console.log(`${lang} ${style}: https://docs.google.com/presentation/d/${out.presId}/edit`);
+    });
+  });
+  RENDER_LANG_ = 'hi';
+  console.log('Folder: ' + folder.getUrl());
+}
