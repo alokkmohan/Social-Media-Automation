@@ -185,7 +185,7 @@ function photoSlide_(slide, s, ph, scale, swipe) {
   logo_(slide, 44, 36, 88);
   textBox_(slide, a, 54, textTop, 972, plan.ha, { size: plan.a, weight: 800, color: CFG.YELLOW, lh: 1.36 });
   if (b) textBox_(slide, b, 54, textTop + plan.ha + 14, 972, plan.hb, { size: plan.b, weight: 700, color: CFG.WHITE, lh: 1.42 });
-  if (swipe) textBox_(slide, L_('swipe'), 54, CFG.H - 12 - 70, 972, 50, { size: 30, weight: 700, color: CFG.YELLOW, align: 'end' });
+  if (swipe) textBox_(slide, L_('swipe'), 54, CFG.H - 12 - 70, 972, 50, { size: fitSize_(L_('swipe'), 30, 700, 972), weight: 700, color: CFG.YELLOW, align: 'end' });
   footStrip_(slide);
 }
 
@@ -197,7 +197,7 @@ function breakingSlide_(slide, s, scale) {
   rect_(slide, 0, 300, W, 8, CFG.YELLOW);
   logo_(slide, 54, 44, 92);
   textBox_(slide, '@' + CFG.HANDLE, 560, 64, 466, 50, { font: CFG.LATIN_FONT, size: 26, weight: 700, color: CFG.GREY, align: 'end' });
-  textBox_(slide, L_('latest'), 54, 168, 972, 104, { size: 76, weight: 800, color: CFG.YELLOW });
+  textBox_(slide, L_('latest'), 54, 168, 972, 104, { size: fitSize_(L_('latest'), 76, 800, 972), weight: 800, color: CFG.YELLOW });
   const a = noOrphan_(factPart_(s));
   const b = noOrphan_(s.sub);
   const plan = planTwoPart_(a, b, 972, 850, [100, 94, 88, 82, 76, 70, 64, 58].map(v => Math.round(v * scale)), 0.68, 5, 5);
