@@ -32,7 +32,7 @@ const STORY_FIELDS = ['slug', 'pill', 'head', 'head_marked', 'sub', 'background_
   'news_title', 'news', 'q', 'hook', 'caption_context', 'caption_shock', 'caption_question', 'sources', 'hashtags'];
 const STORY_ARRAY_FIELDS = ['background', 'news', 'sources', 'hashtags'];
 
-function storySchema_(news) {
+function storySchema_(news, lang) {
   const props = {};
   STORY_FIELDS.forEach(f => {
     props[f] = STORY_ARRAY_FIELDS.indexOf(f) >= 0
@@ -41,7 +41,10 @@ function storySchema_(news) {
   });
   // event_date: the day of the main event (hourly news older than a few days is dropped, see prepareStory_).
   props.event_date = { type: 'STRING' };
-  const extra = news ? ['quote', 'quote_by', 'quote_by_en'] : [];
+  // Quotes only in Hindi (they are checked word for word against Hindi headlines); other languages also give the
+  // headline in Hindi (head_hi), so that the names can be checked against the Hindi Google News headlines.
+  const extra = (news && (!lang || lang === 'hi') ? ['quote', 'quote_by', 'quote_by_en'] : [])
+    .concat(lang && lang !== 'hi' ? ['head_hi'] : []);
   extra.forEach(f => { props[f] = { type: 'STRING' }; });
   const all = ['event_date'].concat(STORY_FIELDS, extra);
   return { type: 'OBJECT', properties: props, required: all, propertyOrdering: all };
@@ -489,24 +492,43 @@ ${list.map(t => '- ' + t).join('\n')}
 `;
 }
 
+/** Style rules in the post's language: the Hindi rules, with the language line changed for other languages. */
+function langStyleRules_(flexible, lang) {
+  const rules = styleRules_(flexible);
+  if (!lang || lang === 'hi') return rules;
+  const name = LANGS[lang].name;
+  return rules
+    .replace(/- Simple everyday Hindi in Devanagari[^\n]*/,
+      `- Write EVERY text field (head, head_marked, sub, pill, cards, titles, q, hook, caption fields) in simple everyday ${name}${lang === 'en' ? '' : ' in its own script'}, like a friend explaining; not in Hindi. Keep common tech words and brand names in English script. Numbers as digits. Never exaggerate beyond the facts. No long dashes, no emojis, no links.
+- Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling' : `written in ${name} script as people of that state write them`}; never a different person or place.
+- head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.`)
+    .replace('pill: a 1-2 word topic label, e.g.', `pill: a 1-2 word topic label in ${name}, like these Hindi ones:`)
+    .replace('background_title: a short question like "हुआ क्या था?"', `background_title: a short question in ${name} like "What happened?"`)
+    .replace('not "क्या यह राजनीतिक उत्पीड़न है?"', 'not "is this political harassment?"');
+}
+
 function writeStory_(research, flexible) {
-  const prompt = `You write for @${CFG.HANDLE}, an Instagram page that explains tech news and the day's big news in simple, natural Hindi for Indian readers.
+  const lang = research.lang || 'hi';
+  const langName = LANGS[lang].name;
+  const prompt = `You write for @${CFG.HANDLE}, an Instagram page that explains tech news and the day's big news in simple, natural ${langName} for Indian readers.${lang === 'hi' ? '' : `
+This post is in ${langName} (${research.lang_why || 'its language'}). The example further below is a Hindi post: copy its structure and style, not its language.`}
 Write one carousel post about the story below, using ONLY these verified facts. Do not add any fact, number, name or date that is not in the list.
 
 Story summary: ${research.summary}
 Verified facts:
 ${factList_(research)}
 ${nameGuide_(research)}
-${styleRules_(flexible)}
-- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible ? QUOTE_RULES : ''}
+${langStyleRules_(flexible, lang)}
+- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible && lang === 'hi' ? QUOTE_RULES : ''}
 
 A complete example of a good post (a different story):
 ${JSON.stringify(EXAMPLE_POST, null, 1)}`;
-  return askJson_(prompt, storySchema_(flexible), 'write');
+  return askJson_(prompt, storySchema_(flexible, lang), 'write');
 }
 
 function fixStory_(story, problems, research, flexible) {
-  const prompt = `Here is a Hindi Instagram post (JSON) and a list of problems. Return the whole corrected post as JSON with the same fields.
+  const lang = research.lang || 'hi';
+  const prompt = `Here is a ${LANGS[lang].name} Instagram post (JSON) and a list of problems. Return the whole corrected post as JSON with the same fields, in ${LANGS[lang].name}.
 Fix every problem. Where a statement is not supported by the verified facts, correct it from the facts or remove it. Keep everything else as it is.
 
 Problems:
@@ -515,7 +537,7 @@ ${problems.map(p => '- ' + p).join('\n')}
 Verified facts:
 ${factList_(research)}
 ${nameGuide_(research)}
-${styleRules_(flexible)}
+${langStyleRules_(flexible, lang)}
 
 Post:
 ${JSON.stringify(stripStory_(story), null, 1)}`;
@@ -523,7 +545,7 @@ ${JSON.stringify(stripStory_(story), null, 1)}`;
 }
 
 function factCheck_(story, research) {
-  const prompt = `Compare every statement of this Hindi Instagram post with the verified fact list.
+  const prompt = `Compare every statement of this Instagram post (${LANGS[research.lang || 'hi'].name}) with the verified fact list.
 Report each statement that is not supported by the facts, contradicts them, exaggerates them, or gets a number, date or name wrong. A translation or paraphrase of a fact is fine. Ignore style.
 Also report it if the headline's question is already answered on the cover (head or sub) instead of in the news cards.
 
@@ -560,23 +582,27 @@ const SPELLING = [
   [/सिर्फ(?!़)/g, 'सिर्फ़'], [/तरफ(?!़)/g, 'तरफ़'], [/आवाज(?!़)/g, 'आवाज़'],
 ];
 
-function cleanText_(t) {
+function cleanText_(t, lang) {
   let s = String(t == null ? '' : t).replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
-  SPELLING.forEach(([re, to]) => { s = s.replace(re, to); });
+  // Hindi nukta spellings only for Hindi (Marathi writes फोन, जास्त without nukta).
+  if (!lang || lang === 'hi') SPELLING.forEach(([re, to]) => { s = s.replace(re, to); });
   return s;
 }
 
 function normaliseStory_(raw) {
   raw = raw || {};
   const s = {};
+  const lang = typeof LANGS !== 'undefined' && LANGS[raw.lang] ? raw.lang : 'hi';
   STORY_FIELDS.forEach(f => {
     if (STORY_ARRAY_FIELDS.indexOf(f) >= 0) {
       const arr = Array.isArray(raw[f]) ? raw[f] : (raw[f] ? [raw[f]] : []);
-      s[f] = arr.map(cleanText_).filter(Boolean);
+      s[f] = arr.map(t => cleanText_(t, lang)).filter(Boolean);
     } else {
-      s[f] = cleanText_(Array.isArray(raw[f]) ? raw[f].join(' ') : raw[f]);
+      s[f] = cleanText_(Array.isArray(raw[f]) ? raw[f].join(' ') : raw[f], lang);
     }
   });
+  s.lang = lang;
+  if (raw.head_hi) s.head_hi = cleanText_(raw.head_hi, 'hi');
   const endCard = t => (/[।?!]$/.test(t) ? t : t.replace(/\.$/, '') + '।');
   s.background = s.background.map(endCard);
   s.news = s.news.map(endCard);
@@ -589,7 +615,7 @@ function normaliseStory_(raw) {
   }
   s.slug = String(raw.slug || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
     || 'post-' + nowIst_('yyyyMMddHHmm');
-  s.pill = s.pill || 'टेक';
+  s.pill = s.pill || (lang === 'hi' ? 'टेक' : L_('latest', lang));
   s.hashtags = s.hashtags.map(t => t.replace(/[^A-Za-z0-9_]/g, '')).filter(Boolean).slice(0, 3);
   s.sources = unique_(s.sources).slice(0, 4);
   return s;
@@ -608,7 +634,8 @@ function checkStory_(s, flexible) {
     if (!s[f] || (Array.isArray(s[f]) && !s[f].length)) p.push(`${f} is empty`);
   });
   if (p.length) return p;
-  if (chars_(s.head) < 45 || chars_(s.head) > 100) p.push(`head has ${chars_(s.head)} characters (needs 55-90)`);
+  const headMax = !s.lang || s.lang === 'hi' ? 100 : 130; // Tamil, Malayalam etc. need more letters for the same words
+  if (chars_(s.head) < 45 || chars_(s.head) > headMax) p.push(`head has ${chars_(s.head)} characters (needs 55-90)`);
   if (!/\?$/.test(s.head)) p.push('head must end with a question mark');
   const marks = s.head_marked.match(/\[\[(.+?)\]\]/g) || [];
   if (marks.length > 2) p.push('head_marked has more than 2 highlights');
@@ -633,7 +660,8 @@ function checkStory_(s, flexible) {
   if (chars_(s.background_title) > 40 || chars_(s.news_title) > 60) p.push('a section title is too long');
   const all = STORY_FIELDS.map(f => (Array.isArray(s[f]) ? s[f].join(' ') : s[f])).join(' ');
   if (/https?:|www\./i.test(all)) p.push('no links allowed in the post');
-  if (!/[ऀ-ॿ]/.test(s.head + s.background.join(''))) p.push('the post must be in Hindi (Devanagari)');
+  const L = LANGS[s.lang] || LANGS.hi;
+  if (!L.script.test(s.head + s.background.join('') + s.news.join(''))) p.push(`the post must be in ${L.name}`);
   if (buildCaption_(s).length > 2200) p.push('caption is over 2,200 characters');
   return p.concat(layoutProblems_(s));
 }
@@ -642,7 +670,8 @@ function buildCaption_(s) {
   let h = 0;
   const seed = String(s.slug || s.head || '');
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  const shockLead = ['सबसे चौंकाने वाली बात: ', 'अहम बात: ', 'ख़ास बात: ', ''][h % 4];
+  const hindi = !s.lang || s.lang === 'hi';
+  const shockLead = hindi ? ['सबसे चौंकाने वाली बात: ', 'अहम बात: ', 'ख़ास बात: ', ''][h % 4] : '';
   // Posts have 2-5 slides (see slidePlan_), so these lines do not say how many.
   const swipeLine = [
     'पूरी कहानी आगे स्वाइप करके पढ़ें।',
@@ -650,7 +679,8 @@ function buildCaption_(s) {
     'सारी जानकारी आगे स्वाइप करके देखें।',
     'आगे स्वाइप करें और पूरा सच पढ़ें।',
   ][(h >>> 2) % 4];
-  const srcLead = ['स्रोत: ', 'जानकारी के स्रोत: ', 'रिपोर्ट्स: '][(h >>> 4) % 3];
+  const swipe = hindi ? swipeLine : '';
+  const srcLead = hindi ? ['स्रोत: ', 'जानकारी के स्रोत: ', 'रिपोर्ट्स: '][(h >>> 4) % 3] : L_('sources', s.lang);
   const tags = (s.hashtags || []).map(t => '#' + t);
   const extraTag = s.kind === 'news' ? '#HindiNews' : '#TechNews';
   if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
@@ -658,9 +688,9 @@ function buildCaption_(s) {
     s.hook,
     s.caption_context,
     shockLead + s.caption_shock,
-    String(s.caption_question).replace(/[?।\s]*$/, '?') + ' ' + swipeLine,
+    (String(s.caption_question).replace(/[?।\s]*$/, '?') + ' ' + swipe).trim(),
     (s.sources || []).length ? srcLead + s.sources.join(', ') : '',
-    (s.photo_credits || []).length ? 'फ़ोटो: ' + s.photo_credits.join('; ') : '',
+    (s.photo_credits || []).length ? L_('photo', s.lang || 'hi') + s.photo_credits.join('; ') : '',
     s.q,
     tags.slice(0, 4).join(' '),
   ].filter(Boolean).join('\n\n');
@@ -668,8 +698,9 @@ function buildCaption_(s) {
 
 /** Caption of a one-image post (hourly news): the image has only the headline, so the caption tells the story. */
 function buildSingleCaption_(s) {
+  const lang = s.lang || 'hi';
   const tags = (s.hashtags || []).map(t => '#' + t);
-  const extraTag = s.kind === 'news' ? '#HindiNews' : '#TechNews';
+  const extraTag = s.kind === 'news' ? '#' + (LANGS[lang] || LANGS.hi).tag : '#TechNews';
   if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
   const answer = (s.news || []).length
     ? String(s.news_title || s.caption_question || '').replace(/[?।\s]*$/, '?') + '\n' + s.news.map(t => '• ' + t).join('\n')
@@ -679,8 +710,8 @@ function buildSingleCaption_(s) {
     s.caption_context,
     s.caption_shock,
     answer,
-    (s.sources || []).length ? 'स्रोत: ' + s.sources.join(', ') : '',
-    (s.photo_credits || []).length ? 'फ़ोटो: ' + s.photo_credits.join('; ') : '',
+    (s.sources || []).length ? L_('sources', lang) + s.sources.join(', ') : '',
+    (s.photo_credits || []).length ? L_('photo', lang) + s.photo_credits.join('; ') : '',
     s.q,
     tags.slice(0, 4).join(' '),
   ].filter(Boolean).join('\n\n');

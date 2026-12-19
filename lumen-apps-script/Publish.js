@@ -429,12 +429,12 @@ function xLength_(text) {
 function xText_(s) {
   const max = CFG.X_MAX_CHARS;
   const tags = (s.hashtags || []).slice(0, 2).map(t => '#' + t);
-  const credits = (s.photo_credits || []).length ? 'फ़ोटो: ' + s.photo_credits.join('; ') : '';
+  const credits = (s.photo_credits || []).length ? L_('photo', s.lang || 'hi') + s.photo_credits.join('; ') : '';
   const parts = [
     { key: 'head', text: s.head },
     { key: 'detail', text: s.sub || s.hook },
     { key: 'credits', text: credits },
-    { key: 'sources', text: (s.sources || []).length ? 'स्रोत: ' + s.sources.join(', ') : '' },
+    { key: 'sources', text: (s.sources || []).length ? L_('sources', s.lang || 'hi') + s.sources.join(', ') : '' },
     { key: 'tags', text: tags.join(' ') },
   ].filter(p => p.text);
   const join = list => list.map(p => p.text).join('\n\n');

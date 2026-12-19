@@ -60,9 +60,26 @@ AI चुनता था; कुछ "trending" न लगे तो कुछ �
 - ख़बर post नहीं होती (अगली ख़बर आज़माई जाती है, कारण log sheet में "quality gate: ..."): शीर्षक का नाम Google News
   शीर्षकों के किसी नाम से मिलता-जुलता पर अलग हो (नेतनयाहू/नेतन्याहू), पहले पकड़ी गई तथ्य-ग़लती, किसी comment को स्रोत
   बनाना, ख़बर से न मिलती photo credit (जैसे "International Color Consortium"), या 48 घंटे में वही ख़बर दोबारा।
+- **सिर्फ़ सुधार, रोक नहीं** (20 दिसंबर 2026, user: "Sirf sudhare, roke nahi"; `CFG.QG_FIX_ONLY: true`): ऊपर वाली कोई भी
+  ख़बर अब रुकती नहीं, सुधार के साथ post होती है; log sheet के notes में "gate note: would stop (...)" लिखा जाता है कि gate
+  उसे क्यों रोकता। रोकना फिर चालू: `QG_FIX_ONLY: false`।
 - बंद (user हर ख़बर, दिन-रात चाहते हैं): `QG_SENSITIVE_HOLD` (राजनीति/अदालत/अपराध की ख़बर अपने-आप न जाए) और
   `QG_QUIET_HOURS` (रात 12-6 बजे post नहीं)। चालू करने के लिए `true`।
 - Test (laptop पर, Node): `lumen-apps-script-tests/README.md`।
+
+**ख़बर के हिसाब से रूप और भाषा (20 दिसंबर 2026, user: "mai chahta hun tum ye tay karo koun si news reel me jayegi koun
+si photo me, aur ye bhi jo news jis rajya se judi ho uski bhasha me jaye, internatioal news english me")**:
+- रूप (`decideNewsStyle_`, NewsStyles.js; `CFG.NEWS_STYLE_MODE: 'auto'`, पुराना क्रम चाहिए तो `'pattern'`): 1-2 ब्योरे वाले
+  card = **photo**; 3 या ज़्यादा = **reel**; 4 या ज़्यादा और सूची/रैंकिंग/नीलामी/नतीजे = **album**। बयान वाला card पहले जैसा
+  (सिर्फ़ हिंदी में)। Photo कम हों तो `finalNewsStyle_` पहले जैसा बदलता है।
+- भाषा (`newsLanguageFor_`, NewsLang.js; `CFG.NEWS_LANG_MODE: 'auto'`, सब हिंदी चाहिए तो `'hindi'`; fonts जाँचने के लिए editor में **previewLanguageSlides**, कुछ post नहीं करता): Google News शीर्षक में
+  कोई विदेशी देश/नेता हो और भारत का कोई ज़िक्र न हो = **English**; मुख्य शीर्षक में किसी राज्य का नाम/राजधानी/बड़ा शहर हो
+  (या दूसरे दो शीर्षकों में) और भारत/केंद्र/संसद/टीम इंडिया जैसा राष्ट्रीय शब्द न हो = **उस राज्य की भाषा**; बाक़ी = हिंदी।
+  महाराष्ट्र मराठी, गुजरात गुजराती, पंजाब पंजाबी, बंगाल व त्रिपुरा बांग्ला, असम असमिया, ओडिशा ओड़िया, तमिलनाडु व पुडुचेरी तमिल,
+  केरल व लक्षद्वीप मलयालम, कर्नाटक कन्नड़, तेलंगाना व आंध्र तेलुगु। हिंदी पट्टी, J&K, गोवा और पूर्वोत्तर के बाक़ी राज्य = हिंदी।
+- दूसरी भाषा की post में writer हिंदी शीर्षक (`head_hi`) भी देता है; Quality Gate नाम उसी से Google News के हिंदी शीर्षकों से
+  मिलाता है। `head_hi` न हो तो post नहीं जाती। slides पर उस भाषा का Noto font और शब्द (`LANG_LABELS`), caption में "स्रोत/फ़ोटो"
+  उसी भाषा में, hashtag जैसे #TamilNews।
 
 **Reel में slides ख़बर के हिसाब से** (user, 17 दिसंबर: "yadi ek image to bhi chalega, news ka details long ho to second image
 jodo, aise hi jarurat ho to badhao, jitne me ban sake utne me banao"): writer उतने ही cards लिखता है जितने facts हैं (background

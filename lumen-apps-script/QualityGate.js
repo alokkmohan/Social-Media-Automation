@@ -30,7 +30,7 @@ var QG = (function () {
 
   // 1) Jaani-pehchaani galtiyan -> sahi roop (pichhli posts mein yahi chhapi thi)
   var FIXES = [
-    ['राहत गांधी', 'राहुल गांधी'], ['रोहित गांधी', 'राहुल गांधी'], ['राहत ने', 'राहुल ने'],
+    ['राहत गांधी', 'राहुल गांधी'], ['रोहित गांधी', 'राहुल गांधी'],
     ['साहरानपुर', 'सहारनपुर'],
     ['शोभा अख़्तर', 'शोएब अख़्तर'], ['शोभा अख्तर', 'शोएब अख़्तर'], ['शोभित अख्तर', 'शोएब अख़्तर'],
     ['शोभित अख़्तर', 'शोएब अख़्तर'], ['#ShobhaAkhtar', '#ShoaibAkhtar'],
@@ -114,6 +114,11 @@ var QG = (function () {
 
   // Srot mein na milne wale lekin srot ke kisi shabd se bahut milte-julte shabd (naam bigadne ka sanket)
   function nearMisses(text, sourceText) {
+    return nearMissPairs(text, sourceText).map(function (pr) { return pr[0] + ' (स्रोत में: ' + pr[1] + ')'; });
+  }
+
+  /** [[galat shabd, srot ki spelling], ...] */
+  function nearMissPairs(text, sourceText) {
     if (!sourceText) return [];
     var src = {}, out = [], seen = {};
     keyTokens(sourceText).forEach(function (t) { src[t] = 1; });
@@ -127,7 +132,7 @@ var QG = (function () {
         if (stem(s) === st) return;          // sirf vibhakti ka antar
         if (Math.abs(s.length - t.length) > 2) continue;
         var d = lev(t, s), lim = t.length >= 7 ? 2 : 1;
-        if (d > 0 && d <= lim && s[0] === t[0]) { out.push(t + ' (स्रोत में: ' + s + ')'); return; }
+        if (d > 0 && d <= lim && s[0] === t[0]) { out.push([t, s]); return; }
       }
     });
     return out;
@@ -300,7 +305,9 @@ var QG = (function () {
     FACT_TRAPS.forEach(function (f) { if (f[0].test(all)) reasons.push('तथ्य की गलती: ' + f[1]); });
 
     // srot se naam ka mel
-    nearMisses(headline + '\n' + (p.hook || ''), p.sourceText).forEach(function (m) {
+    // checkHeadline: the Hindi headline of a post in another language (its names are checked against Hindi sources).
+    var nameHead = norm(p.checkHeadline || headline);
+    nearMisses(nameHead + '\n' + (p.checkHeadline ? '' : (p.hook || '')), p.sourceText).forEach(function (m) {
       reasons.push('नाम/शब्द स्रोत से मेल नहीं खाता: ' + m);
     });
 
@@ -308,7 +315,7 @@ var QG = (function () {
     has(all, HEARSAY).forEach(function (h) { reasons.push('टिप्पणी/अनजान व्यक्ति को स्रोत बनाया: "' + h + '"'); });
 
     // srot
-    var srcs = sourcesFrom(caption), named = srcs.filter(function (s) {
+    var srcs = p.sources ? p.sources.map(norm).filter(Boolean) : sourcesFrom(caption), named = srcs.filter(function (s) {
       return VAGUE_SOURCES.indexOf(s.toLowerCase()) === -1;
     });
     srcs.filter(function (s) { return VAGUE_SOURCES.indexOf(s.toLowerCase()) !== -1; })
@@ -350,7 +357,7 @@ var QG = (function () {
       if (age >= 0 && age <= CONFIG.DUP_WINDOW_HOURS) {
         var rh = applyFixes(r.headline), rt = applyFixes(r.text || r.headline);
         var mine = headline + ' ' + caption.slice(0, 300);
-        var s = similarity(headline, rh), hEnts = sharedEntities(headline, rh), tEnts = sharedEntities(mine, rt);
+        var s = similarity(nameHead, rh), hEnts = sharedEntities(nameHead, rh), tEnts = sharedEntities(nameHead + ' ' + mine, rt);
         // headline mein 2 saajha naam, ya headline mein 1 aur shuru ke text mein 3 = wahi khabar
         if (s >= CONFIG.DUP_SIMILARITY || hEnts >= 2 || (hEnts >= 1 && tEnts >= 3)) {
           reasons.push('दोहराव: ' + Math.round(age) + ' घंटे पहले मिलती-जुलती पोस्ट गई ("' + r.headline + '")');
@@ -368,7 +375,7 @@ var QG = (function () {
     return { action: action, headline: headline, caption: caption, reasons: reasons, fixes: fixes, warnings: warnings };
   }
 
-  return { reviewPost: reviewPost, fixText: fixText, fixStory: fixStory, isSensitive: isSensitive, cleanSources: cleanSources,
+  return { reviewPost: reviewPost, fixText: fixText, nearMissPairs: nearMissPairs, fixStory: fixStory, isSensitive: isSensitive, cleanSources: cleanSources,
     CONFIG: CONFIG, _similarity: similarity, _nearMisses: nearMisses, _has: has };
 })();
 
