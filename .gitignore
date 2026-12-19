@@ -37,3 +37,19 @@ automation.log
 # OS
 .DS_Store
 Thumbs.db
+
+# Secrets and local credentials
+.env.*
+!.env.example
+.clasp.json
+.clasprc.json
+client_secret*.json
+credentials*.json
+token*.json
+service-account*.json
+secrets.*
+*.pem
+*.key
+
+# Node
+node_modules/
