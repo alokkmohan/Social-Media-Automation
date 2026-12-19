@@ -456,11 +456,17 @@ function prepareStory_(pick, opts) {
     newsStyleDone_(style);
   }
   story.photo_credits = unique_(photos.map(p => p.credit).filter(Boolean));
+  // Quality Gate (QualityGateHook.js): fixes known wrong names on the slides and caption, then checks the post.
+  const gateFixes = qualityGateFix_(story, research);
   story.caption = single ? buildSingleCaption_(story) : buildCaption_(story);
+  const gate = qualityGateReview_(story, research, pick);
+  if (!gate.ok) return { ok: false, reason: 'quality gate: ' + gate.reasons.join('; ') };
+  story.caption = gate.caption;
+  const gateNote = qualityGateNote_(gateFixes.concat(gate.fixes), gate.warnings);
   return {
     ok: true, pick: pick, research: research, story: story, photos: photos, format: single ? 'single' : 'carousel', style: style,
     notes: `${photoNote_(photos)}; ${single ? (flexible ? `${style} (${newsPlan_({ style: style, story: story }).length} slides)` : 'one image')
-      : slidePlan_(story.kind, photos.length).length + ' slides'}`,
+      : slidePlan_(story.kind, photos.length).length + ' slides'}${gateNote}`,
   };
 }
 

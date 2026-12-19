@@ -51,6 +51,19 @@ AI चुनता था; कुछ "trending" न लगे तो कुछ �
 - नाम अब उसी ख़बर के हिंदी शीर्षकों से letter by letter लिए जाते हैं (`nameGuide_`; पहले "नेटनेगेट", "शोभा अख़्तर" छपा था)।
 - अभी एक चलाना: editor में **hourlyNow**। पहली रात (17-18 दिसंबर) 16:32 से 05:50 तक 14 reels गईं।
 
+**Quality Gate (20 दिसंबर 2026 से, user: "Gate jod do", "han change karo script")**: हर ख़बर save और post होने से पहले
+`QualityGate.js` से गुज़रती है (`QualityGateHook.js`, `prepareStory_` में)। बंद करना: `CFG.QUALITY_GATE_ON: false`।
+- जानी-पहचानी ग़लतियाँ slides और caption दोनों में अपने-आप ठीक: राहत/रोहित गांधी → राहुल गांधी, शोभा/शोभित अख़्तर →
+  शोएब अख़्तर, नेटनेगेट → नेतन्याहू, Mangioni → Mangione, "वैध या वैराग्य" → "वैध या अवैध" आदि।
+- "Sports Reports", "Indian Media Outlets", "Google News" जैसे धुंधले स्रोत हटकर Google News के असली outlet नाम।
+- राजनीति/अदालत/अपराध की ख़बर में "क्या यह उत्पीड़न है?" जैसा सवाल → "इस ख़बर पर आपकी क्या राय है?"।
+- ख़बर post नहीं होती (अगली ख़बर आज़माई जाती है, कारण log sheet में "quality gate: ..."): शीर्षक का नाम Google News
+  शीर्षकों के किसी नाम से मिलता-जुलता पर अलग हो (नेतनयाहू/नेतन्याहू), पहले पकड़ी गई तथ्य-ग़लती, किसी comment को स्रोत
+  बनाना, ख़बर से न मिलती photo credit (जैसे "International Color Consortium"), या 48 घंटे में वही ख़बर दोबारा।
+- बंद (user हर ख़बर, दिन-रात चाहते हैं): `QG_SENSITIVE_HOLD` (राजनीति/अदालत/अपराध की ख़बर अपने-आप न जाए) और
+  `QG_QUIET_HOURS` (रात 12-6 बजे post नहीं)। चालू करने के लिए `true`।
+- Test (laptop पर, Node): `lumen-apps-script-tests/README.md`।
+
 **Reel में slides ख़बर के हिसाब से** (user, 17 दिसंबर: "yadi ek image to bhi chalega, news ka details long ho to second image
 jodo, aise hi jarurat ho to badhao, jitne me ban sake utne me banao"): writer उतने ही cards लिखता है जितने facts हैं (background
 0-3, ताज़ा ख़बर 1-6; carousel में पहले जैसे 3 + 3)। Slides: title card, background हो तो "पूरा मामला", ताज़ा ख़बर के 1 या 2

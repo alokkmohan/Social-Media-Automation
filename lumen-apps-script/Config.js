@@ -77,6 +77,16 @@ const CFG = {
   // statement becomes a "quote" card when there is a photo of the speaker (at least NEWS_QUOTE_GAP other posts between two of them).
   NEWS_STYLE_PATTERN: ['reel', 'photo', 'album', 'photo', 'reel'],
   NEWS_QUOTE_GAP: 3,
+  // Quality Gate (QualityGate.js + QualityGateHook.js), user 20 Dec 2026: "Gate jod do", "han change karo script".
+  // Every news post is checked before it is saved and sent: known wrong names/words are fixed on the slides and in the
+  // caption; a post whose headline name does not match the Google News headlines, a known wrong fact, a comment used as
+  // a source, a photo credit unrelated to the story, or a repeat of a story from the last 48 h is not posted (the next
+  // story is tried; the reason is in the log sheet). Loaded questions in political/court/crime news become neutral.
+  QUALITY_GATE_ON: true, // false = gate off, posting exactly as before
+  // Off by default because the user wants every story, day and night (17 and 20 Dec 2026). true = political/court/crime/
+  // death news is not posted automatically (QG_SENSITIVE_HOLD), or nothing goes out from 0 to 6 h IST (QG_QUIET_HOURS).
+  QG_SENSITIVE_HOLD: false,
+  QG_QUIET_HOURS: false,
   // User, 20 Dec 2026: "Bina photo ke koi reel nahi jayegi. Agar kisi khabar ki photo na mile, to wo khabar post mat karo."
   NEWS_WITHOUT_PHOTO: false,
   NEWS_PHOTOS: 2, // photos looked for per news reel (reused on the other slides)
