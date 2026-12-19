@@ -24,7 +24,16 @@ function P_(px) {
   return px * PX;
 }
 
+// Other Indic scripts (Bengali to Malayalam) share Devanagari's layout inside their own 128-code block, so the same
+// classes are used at their offset; Tamil, Telugu, Kannada and Malayalam letters are wider (INDIC_WIDTH).
+const INDIC_WIDTH = { 0x980: 1, 0xa00: 0.95, 0xa80: 1, 0xb00: 1.05, 0xb80: 1.2, 0xc00: 1.12, 0xc80: 1.12, 0xd00: 1.25 };
+
+function textEmScale_(o) {
+  return o >= 0x980 && o < 0xd80 ? INDIC_WIDTH[o & ~0x7f] || 1.1 : 1;
+}
+
 function glyphClass_(o) {
+  if (o >= 0x980 && o < 0xd80) o = 0x900 + (o & 0x7f); // another Indic script: same class as the Devanagari letter
   if ((o >= 0x915 && o <= 0x939) || (o >= 0x958 && o <= 0x95f)) return 0;
   if (o >= 0x904 && o <= 0x914) return 1;
   if ([0x93e, 0x93f, 0x940, 0x949, 0x94a, 0x94b, 0x94c, 0x903].indexOf(o) >= 0) return 2;
@@ -43,8 +52,9 @@ function textEm_(text, weight) {
   const f = Math.min(1, Math.max(0, ((weight || 500) - 500) / 300));
   let em = 0;
   for (const ch of String(text)) {
-    const k = glyphClass_(ch.codePointAt(0));
-    if (k >= 0) em += lo[k] + (hi[k] - lo[k]) * f;
+    const cp = ch.codePointAt(0);
+    const k = glyphClass_(cp);
+    if (k >= 0) em += (lo[k] + (hi[k] - lo[k]) * f) * (k === 3 ? 1 : textEmScale_(cp));
   }
   return em;
 }
@@ -127,7 +137,7 @@ function textBox_(slide, text, x, y, w, h, o) {
   const box = slide.insertTextBox(text, P_(x - INSET), P_(y - INSET), P_(w + 2 * INSET), P_(h + 2 * INSET));
   const range = box.getText();
   range.getTextStyle()
-    .setFontFamilyAndWeight(o.font || CFG.FONT, o.weight || 500)
+    .setFontFamilyAndWeight(o.font || langFont_(), o.weight || 500)
     .setFontSize(P_(o.size))
     .setForegroundColor(o.color || CFG.TEXT);
   const align = o.align === 'center' ? SlidesApp.ParagraphAlignment.CENTER
@@ -364,7 +374,7 @@ function shockSlide_(slide, s, scale, ph) {
   const TW = CFG.W - TX - 70;
   const LH = 1.4;
   const shock = noOrphan_(s.shock);
-  const next = noOrphan_('आगे: ' + s.news_title);
+  const next = noOrphan_(L_('next') + s.news_title);
   const nextH = wrapLines_(next, 32, CFG.W - 2 * X, 600).length * 32 * 1.4;
   const pillH = Math.round(28 * 1.7);
   const gapA = ph ? 36 : 56;
@@ -396,7 +406,7 @@ function shockSlide_(slide, s, scale, ph) {
     y = Math.max(150, 130 + (1300 - 130 - m.total) / 2);
   }
   brandRow_(slide, true);
-  pill_(slide, 'सबसे चौंकाने वाली बात', X, y, { size: 28, weight: 800, fill: CFG.YELLOW, color: CFG.BLACK, padX: 18 });
+  pill_(slide, L_('shock'), X, y, { size: 28, weight: 800, fill: CFG.YELLOW, color: CFG.BLACK, padX: 18 });
   y += pillH + gapA;
   rect_(slide, X, y + 6, 10, Math.max(20, m.textH - 12), CFG.YELLOW);
   textBox_(slide, shock, TX, y, TW, m.textH, { size: m.fs, weight: 700, color: CFG.WHITE, lh: LH });
@@ -416,7 +426,7 @@ function followSlide_(slide, s, scale) {
     if (wrapLines_(q, z, 780, 800).length <= 3) { qs = z; break; }
   }
   const qH = wrapLines_(q, qs, 780, 800).length * qs * 1.38;
-  const btnText = 'फ़ॉलो करें';
+  const btnText = L_('follow');
   const btnH = 76;
   const btnW = Math.ceil((textEm_(btnText, 800) * 38) / 0.95) + 120;
   const cardPadTop = 52;
@@ -434,14 +444,14 @@ function followSlide_(slide, s, scale) {
   let cy = y + cardPadTop;
   textBox_(slide, q, cardX + 60, cy, cardW - 120, qH, { size: qs, weight: 800, color: CFG.WHITE, align: 'center', lh: 1.38 });
   cy += qH + 16;
-  textBox_(slide, 'अपनी राय कमेंट में लिखें', cardX + 60, cy, cardW - 120, 42, { size: 28, weight: 500, color: CFG.GREY, align: 'center' });
+  textBox_(slide, L_('comment'), cardX + 60, cy, cardW - 120, 42, { size: 28, weight: 500, color: CFG.GREY, align: 'center' });
   cy += 42 + 44;
   rect_(slide, W / 2 - btnW / 2, cy, btnW, btnH, CFG.YELLOW, { type: SlidesApp.ShapeType.ROUND_RECTANGLE });
   textBox_(slide, btnText, W / 2 - btnW / 2 - 20, cy, btnW + 40, btnH, { size: 38, weight: 800, color: CFG.BLACK, align: 'center' });
   cy += btnH + 28;
   textBox_(slide, '@' + CFG.HANDLE, cardX + 60, cy, cardW - 120, 50, { font: CFG.LATIN_FONT, size: 36, weight: 800, color: CFG.WHITE, align: 'center' });
   cy += 50 + 8;
-  textBox_(slide, 'हर ख़बर का पूरा सच, आसान हिंदी में', cardX + 60, cy, cardW - 120, 36, { size: 24, weight: 500, color: CFG.GREY, align: 'center' });
+  textBox_(slide, L_('tagline'), cardX + 60, cy, cardW - 120, 36, { size: 24, weight: 500, color: CFG.GREY, align: 'center' });
   footStrip_(slide);
 }
 
@@ -567,6 +577,7 @@ function reelPlan_(s) {
 function renderPost_(post, folder, scales) {
   scales = scales || [1, 1, 1, 1, 1];
   const s = post.story;
+  RENDER_LANG_ = langOf_(s); // fonts and labels of the post's language (NewsLang.js)
   // Each slide but the follow slide gets the next photo; with fewer photos than slides they are reused in turn.
   const photos = postPhotos_(post);
   const ph = i => (photos.length ? photos[i % photos.length] : null);
@@ -594,14 +605,14 @@ function renderPost_(post, folder, scales) {
     else if (k === 'photo') photoSlide_(sl, s, ph(next++), scales[i], plan.length > 1);
     else if (k === 'breaking') breakingSlide_(sl, s, scales[i]);
     else if (k === 'quote') quoteSlide_(sl, s, ph(next++), scales[i]);
-    else if (k === 'background') cardsSlide_(sl, 'पूरा मामला', s.background_title, s.background, scales[i], ph(next++));
+    else if (k === 'background') cardsSlide_(sl, L_('full'), s.background_title, s.background, scales[i], ph(next++));
     else if (k === 'shock') shockSlide_(sl, s, scales[i], ph(next++));
-    else if (k === 'news') cardsSlide_(sl, 'ताज़ा ख़बर', s.news_title, s.news, scales[i], ph(next++));
+    else if (k === 'news') cardsSlide_(sl, L_('latest'), s.news_title, s.news, scales[i], ph(next++));
     else if (/^news\d$/.test(k)) {
       const chunks = newsChunks_(s);
       const n = Number(k.slice(4)) - 1;
       const first = chunks.slice(0, n).reduce((a, c) => a + c.length, 0);
-      cardsSlide_(sl, 'ताज़ा ख़बर', s.news_title, chunks[n], scales[i], ph(next++), first);
+      cardsSlide_(sl, L_('latest'), s.news_title, chunks[n], scales[i], ph(next++), first);
     }
     else followSlide_(sl, s, scales[i]);
   });

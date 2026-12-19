@@ -399,6 +399,12 @@ function prepareStory_(pick, opts) {
   research.headlines = unique_(research.headline_sources.map(h => h.title)).slice(0, 6);
   // Reels: as many cards (and slides) as the story's details need.
   const flexible = single && CFG.HOURLY_AS_REEL;
+  // Language (NewsLang.js): state news in the state's language, international news in English, the rest in Hindi.
+  const langInfo = flexible ? newsLanguageFor_(pick.title, research.headlines.slice(1)) : { lang: 'hi', why: 'tech' };
+  const lang = langInfo.lang;
+  research.lang = lang;
+  research.lang_why = langInfo.why;
+  const norm = raw => normaliseStory_(Object.assign({}, raw, { lang: lang, head_hi: (raw && raw.head_hi) || written.head_hi }));
   const written = writeStory_(research, flexible) || {};
   // Hourly news must be new: drop a story whose main event is older than CFG.HOURLY_MAX_EVENT_AGE_DAYS.
   const eventDate = String(written.event_date || '').trim();
@@ -407,12 +413,12 @@ function prepareStory_(pick, opts) {
   if (single && !pick.main && eventAgeDays_(eventDate) > CFG.HOURLY_MAX_EVENT_AGE_DAYS) {
     return { ok: false, reason: `old news: the main event is from ${eventDate}` };
   }
-  let story = normaliseStory_(written);
+  let story = norm(written);
   let problems = checkStory_(story, flexible);
   if (problems.length) {
-    story = normaliseStory_(fixStory_(story, problems, research, flexible));
+    story = norm(fixStory_(story, problems, research, flexible));
     problems = checkStory_(story, flexible);
-    const fatal = problems.filter(p => /is empty|must be in Hindi|no links allowed/.test(p));
+    const fatal = problems.filter(p => /is empty|must be in |no links allowed/.test(p));
     if (strictVerify ? problems.length : fatal.length) {
       return { ok: false, reason: 'writing problems: ' + problems.join('; ') };
     }
@@ -421,7 +427,7 @@ function prepareStory_(pick, opts) {
     let issues = factCheck_(story, research);
     if (issues.length) {
       console.log('Fact check: ' + issues.join(' | '));
-      story = normaliseStory_(fixStory_(story, issues, research, flexible));
+      story = norm(fixStory_(story, issues, research, flexible));
       issues = checkStory_(story, flexible).concat(factCheck_(story, research));
       if (issues.length) return { ok: false, reason: 'fact check: ' + issues.join('; ') };
     }
@@ -431,9 +437,11 @@ function prepareStory_(pick, opts) {
   const deadline = Date.now() + (flexible ? CFG.NEWS_PHOTO_BUDGET_S : CFG.PHOTO_BUDGET_S) * 1000;
   // One-image posts need 1 photo; big news posts have at most 3 slides (slidePlan_), so 3 photos are enough.
   // News posts come in mixed formats (NewsStyles.js).
-  let style = flexible ? plannedNewsStyle_() : '';
+  // Format: the story decides (decideNewsStyle_) unless CFG.NEWS_STYLE_MODE is 'pattern'.
+  const styleInfo = flexible && CFG.NEWS_STYLE_MODE === 'auto' ? decideNewsStyle_(story) : null;
+  let style = flexible ? (styleInfo ? styleInfo.style : plannedNewsStyle_()) : '';
   let photos = [];
-  let quote = flexible && quoteTurn_() ? verifiedQuote_(written, research) : null;
+  let quote = flexible && lang === 'hi' && quoteTurn_() ? verifiedQuote_(written, research) : null;
   if (quote) {
     photos = speakerPhoto_(quote, Date.now() + 25000);
     if (photos.length) {
@@ -466,7 +474,7 @@ function prepareStory_(pick, opts) {
   return {
     ok: true, pick: pick, research: research, story: story, photos: photos, format: single ? 'single' : 'carousel', style: style,
     notes: `${photoNote_(photos)}; ${single ? (flexible ? `${style} (${newsPlan_({ style: style, story: story }).length} slides)` : 'one image')
-      : slidePlan_(story.kind, photos.length).length + ' slides'}${gateNote}`,
+      : slidePlan_(story.kind, photos.length).length + ' slides'}${flexible ? `; ${lang} (${langInfo.why})${styleInfo ? `; ${style}: ${styleInfo.why}` : ''}` : ''}${gateNote}`,
   };
 }
 

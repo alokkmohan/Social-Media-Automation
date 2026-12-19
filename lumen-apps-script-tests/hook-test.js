@@ -5,7 +5,7 @@ const ctx = { console, Date, JSON, Math, String, Array, Object, Number, RegExp, 
   PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) },
   Utilities: { formatDate: () => '' }, CacheService: { getScriptCache: () => ({ get: () => null }) } };
 vm.createContext(ctx);
-['Config.js', 'Writer.js', 'QualityGate.js', 'QualityGateHook.js'].forEach(f =>
+['Config.js', 'NewsLang.js', 'Writer.js', 'QualityGate.js', 'QualityGateHook.js'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
 vm.runInContext('var __recent = []; logRows_ = function () { return __recent; }; unique_ = function (a) { return Array.from(new Set(a)); };', ctx);
 const run = (story, research, pick) => vm.runInContext('(function(s,r,p){var f=qualityGateFix_(s,r); s.caption=buildSingleCaption_(s); var g=qualityGateReview_(s,r,p); return {f:f,g:g,s:s};})', ctx)(story, research, pick);

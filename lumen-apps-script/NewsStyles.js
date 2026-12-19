@@ -9,6 +9,25 @@
  * The order is CFG.NEWS_STYLE_PATTERN, with "quote" taking a turn when the story has one and a photo of the speaker is found.
  */
 
+/**
+ * The format chosen for this story (user, 20 Dec 2026: "mai chahta hun tum ye tay karo koun si news reel me jayegi
+ * koun si photo me"), CFG.NEWS_STYLE_MODE 'auto':
+ *   album  4+ detail cards that are a list or a ranking (most expensive, top 5, results, auction): swipe card by card
+ *   reel   3+ detail cards: a story that needs several slides
+ *   photo  1-2 detail cards: a short update, one picture with the news on it
+ * 'pattern' keeps the old turn order (CFG.NEWS_STYLE_PATTERN). Returns {style, why}.
+ */
+const LIST_WORDS = /सबसे महंगे|सबसे बड़े|टॉप|top\s*\d|रैंकिंग|ranking|नीलामी|auction|सूची|लिस्ट|list|नतीजे|results?|विजेता|winners?|पूरी लिस्ट|\d+\s*(खिलाड़ी|फ़िल्में|फिल्में|शहर|राज्य|देश|कंपनियां|कंपनियाँ)/i;
+
+function decideNewsStyle_(story) {
+  const cards = (story.background || []).length + (story.news || []).length;
+  const text = [story.head, story.head_hi, story.news_title].concat(story.news || []).join(' ');
+  const numbered = (story.news || []).filter(c => /\d/.test(c)).length;
+  if (cards >= 4 && (LIST_WORDS.test(text) || numbered >= 3)) return { style: 'album', why: `${cards} cards, a list` };
+  if (cards >= 3) return { style: 'reel', why: `${cards} cards` };
+  return { style: 'photo', why: `${cards} card${cards === 1 ? '' : 's'}, short update` };
+}
+
 /** The format planned for the next news post (the photo search depends on it). */
 function plannedNewsStyle_() {
   const list = CFG.NEWS_STYLE_PATTERN;
@@ -166,7 +185,7 @@ function photoSlide_(slide, s, ph, scale, swipe) {
   logo_(slide, 44, 36, 88);
   textBox_(slide, a, 54, textTop, 972, plan.ha, { size: plan.a, weight: 800, color: CFG.YELLOW, lh: 1.36 });
   if (b) textBox_(slide, b, 54, textTop + plan.ha + 14, 972, plan.hb, { size: plan.b, weight: 700, color: CFG.WHITE, lh: 1.42 });
-  if (swipe) textBox_(slide, 'पूरी ख़बर: आगे स्वाइप करें  »', 54, CFG.H - 12 - 70, 972, 50, { size: 30, weight: 700, color: CFG.YELLOW, align: 'end' });
+  if (swipe) textBox_(slide, L_('swipe'), 54, CFG.H - 12 - 70, 972, 50, { size: 30, weight: 700, color: CFG.YELLOW, align: 'end' });
   footStrip_(slide);
 }
 
@@ -178,7 +197,7 @@ function breakingSlide_(slide, s, scale) {
   rect_(slide, 0, 300, W, 8, CFG.YELLOW);
   logo_(slide, 54, 44, 92);
   textBox_(slide, '@' + CFG.HANDLE, 560, 64, 466, 50, { font: CFG.LATIN_FONT, size: 26, weight: 700, color: CFG.GREY, align: 'end' });
-  textBox_(slide, 'ताज़ा ख़बर', 54, 168, 972, 104, { size: 76, weight: 800, color: CFG.YELLOW });
+  textBox_(slide, L_('latest'), 54, 168, 972, 104, { size: 76, weight: 800, color: CFG.YELLOW });
   const a = noOrphan_(factPart_(s));
   const b = noOrphan_(s.sub);
   const plan = planTwoPart_(a, b, 972, 850, [100, 94, 88, 82, 76, 70, 64, 58].map(v => Math.round(v * scale)), 0.68, 5, 5);
@@ -210,7 +229,7 @@ function quoteSlide_(slide, s, ph, scale) {
   const plan = planTwoPart_(text, '', 960, room, sizes, 1, ph ? 5 : 7, 0);
   const block = 70 + plan.total + 30 + 8 + 24 + 58;
   let y = top + Math.max(0, (CFG.H - 12 - top - block) / 2);
-  pill_(slide, 'बयान', 60, y, { size: 28, weight: 800, fill: CFG.YELLOW, color: CFG.BLACK, padX: 24 });
+  pill_(slide, L_('quote'), 60, y, { size: 28, weight: 800, fill: CFG.YELLOW, color: CFG.BLACK, padX: 24 });
   y += 70;
   textBox_(slide, text, 60, y, 960, plan.ha, { size: plan.a, weight: 800, color: CFG.WHITE, lh: 1.36 });
   y += plan.ha + 30;

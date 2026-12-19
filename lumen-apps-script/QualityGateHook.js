@@ -40,7 +40,8 @@ function qgRecent_() {
   const since = Date.now() - 48 * 3600000;
   return logRows_().filter(r => !isNaN(r.time) && r.time.getTime() >= since && r.head &&
     /^(posted|sent to Buffer|posting|drawing|ready|unknown)/i.test(String(r.status || '')))
-    .map(r => ({ headline: String(r.head), text: String(r.story || ''), at: r.time }));
+    // r.story is the Google News (Hindi) title, so a post in another language is still compared in Hindi.
+    .map(r => ({ headline: String(r.head), text: String(r.head) + ' ' + String(r.story || ''), at: r.time }));
 }
 
 /** After the caption is built: {ok, caption, reasons, fixes, warnings}. ok false = do not post this story. */
@@ -54,9 +55,16 @@ function qualityGateReview_(story, research, pick) {
   const sourceText = ((research && research.headlines) || []).concat([pick && pick.title || '', research && research.summary || ''])
     .join('\n');
   const r = QG.reviewPost({
-    headline: story.head, hook: story.hook, caption: story.caption, extraText: slides, sourceText: sourceText,
+    headline: story.head, hook: story.hook, caption: story.caption, extraText: slides + '\n' + (story.head_hi || ''),
+    sourceText: sourceText, sources: story.sources || [],
+    checkHeadline: story.lang && story.lang !== 'hi' ? (story.head_hi || '') : '',
     photoCredits: (story.photo_credits || []).join('; '), postedAt: new Date(), recent: qgRecent_(), approved: false,
   });
+  // A post in another language must carry its Hindi headline, or its names cannot be checked.
+  if (story.lang && story.lang !== 'hi' && !story.head_hi) {
+    r.reasons.push('हिंदी शीर्षक (head_hi) नहीं मिला, इसलिए नाम जाँचे नहीं जा सके');
+    if (r.action === 'POST') r.action = 'HOLD';
+  }
   if (r.action !== 'POST') console.log(`Quality gate ${r.action}: ${r.reasons.join(' | ')}`);
   return { ok: r.action === 'POST', caption: r.caption, reasons: r.reasons, fixes: r.fixes, warnings: r.warnings };
 }
