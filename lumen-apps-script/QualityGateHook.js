@@ -27,6 +27,22 @@ function qualityGateFix_(story, research) {
   if (!CFG.QUALITY_GATE_ON) return [];
   qgSetup_();
   const fixes = QG.fixStory(story, QG_TEXT_FIELDS.filter(f => f in story), QG_QUESTION_FIELDS);
+  // Fix-only mode: a headline name that is one or two letters off a name in the Google News headlines takes the
+  // headlines' spelling everywhere (नेतनयाहू → नेतन्याहू), instead of stopping the post.
+  if (CFG.QG_FIX_ONLY) {
+    const src = ((research && research.headlines) || []).join('\n');
+    QG.nearMissPairs(String(story.head || '') + '\n' + String(story.hook || ''), src).filter(p => /[\u0900-\u097f]/.test(p[0])).forEach(([bad, good]) => {
+      const re = new RegExp('(^|[^\\u0900-\\u097FA-Za-z])' + bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^\\u0900-\\u097FA-Za-z]|$)', 'g');
+      let hit = false;
+      QG_TEXT_FIELDS.forEach(f => {
+        const v = story[f];
+        const swap = x => (typeof x === 'string' && re.test(x) ? (hit = true, x.replace(re, '$1' + good)) : x);
+        if (typeof v === 'string') { re.lastIndex = 0; story[f] = swap(v); }
+        else if (Array.isArray(v)) story[f] = v.map(x => { re.lastIndex = 0; return swap(x); });
+      });
+      if (hit) fixes.push(bad + ' → ' + good + ' (Google News की spelling)');
+    });
+  }
   const before = (story.sources || []).join(', ');
   const cleaned = QG.cleanSources(story.sources || [], []);
   const filled = cleaned.length >= QG.CONFIG.MIN_NAMED_SOURCES ? cleaned : QG.cleanSources(cleaned, qgOutlets_(research));
@@ -65,7 +81,13 @@ function qualityGateReview_(story, research, pick) {
     r.reasons.push('हिंदी शीर्षक (head_hi) नहीं मिला, इसलिए नाम जाँचे नहीं जा सके');
     if (r.action === 'POST') r.action = 'HOLD';
   }
-  if (r.action !== 'POST') console.log(`Quality gate ${r.action}: ${r.reasons.join(' | ')}`);
+  if (r.action !== 'POST') console.log(`Quality gate ${r.action}${CFG.QG_FIX_ONLY ? ' (fix only: posted anyway)' : ''}: ${r.reasons.join(' | ')}`);
+  // Fix only (user, 20 Dec 2026: "Sirf sudhare, roke nahi"): the post always goes out with the fixes; what the gate
+  // would have stopped is written in the log sheet's notes ("gate would stop: ...") so it can be looked at later.
+  if (CFG.QG_FIX_ONLY && r.action !== 'POST') {
+    return { ok: true, caption: r.caption, reasons: [], fixes: r.fixes,
+      warnings: r.warnings.concat(['would stop (' + r.action + '): ' + r.reasons.join(' | ')]) };
+  }
   return { ok: r.action === 'POST', caption: r.caption, reasons: r.reasons, fixes: r.fixes, warnings: r.warnings };
 }
 
