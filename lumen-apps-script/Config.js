@@ -83,6 +83,9 @@ const CFG = {
   // a source, a photo credit unrelated to the story, or a repeat of a story from the last 48 h is not posted (the next
   // story is tried; the reason is in the log sheet). Loaded questions in political/court/crime news become neutral.
   QUALITY_GATE_ON: true, // false = gate off, posting exactly as before
+  // User, 20 Dec 2026: "Sirf sudhare, roke nahi". true = the gate only fixes (names, sources, neutral questions) and
+  // never stops a post; what it would have stopped goes to the log sheet notes as "gate note: would stop ...".
+  QG_FIX_ONLY: true,
   // Off by default because the user wants every story, day and night (17 and 20 Dec 2026). true = political/court/crime/
   // death news is not posted automatically (QG_SENSITIVE_HOLD), or nothing goes out from 0 to 6 h IST (QG_QUIET_HOURS).
   QG_SENSITIVE_HOLD: false,

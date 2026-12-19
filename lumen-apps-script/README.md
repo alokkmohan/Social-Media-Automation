@@ -60,6 +60,9 @@ AI चुनता था; कुछ "trending" न लगे तो कुछ �
 - ख़बर post नहीं होती (अगली ख़बर आज़माई जाती है, कारण log sheet में "quality gate: ..."): शीर्षक का नाम Google News
   शीर्षकों के किसी नाम से मिलता-जुलता पर अलग हो (नेतनयाहू/नेतन्याहू), पहले पकड़ी गई तथ्य-ग़लती, किसी comment को स्रोत
   बनाना, ख़बर से न मिलती photo credit (जैसे "International Color Consortium"), या 48 घंटे में वही ख़बर दोबारा।
+- **सिर्फ़ सुधार, रोक नहीं** (20 दिसंबर 2026, user: "Sirf sudhare, roke nahi"; `CFG.QG_FIX_ONLY: true`): ऊपर वाली कोई भी
+  ख़बर अब रुकती नहीं, सुधार के साथ post होती है; log sheet के notes में "gate note: would stop (...)" लिखा जाता है कि gate
+  उसे क्यों रोकता। रोकना फिर चालू: `QG_FIX_ONLY: false`।
 - बंद (user हर ख़बर, दिन-रात चाहते हैं): `QG_SENSITIVE_HOLD` (राजनीति/अदालत/अपराध की ख़बर अपने-आप न जाए) और
   `QG_QUIET_HOURS` (रात 12-6 बजे post नहीं)। चालू करने के लिए `true`।
 - Test (laptop पर, Node): `lumen-apps-script-tests/README.md`।

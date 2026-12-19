@@ -30,7 +30,7 @@ var QG = (function () {
 
   // 1) Jaani-pehchaani galtiyan -> sahi roop (pichhli posts mein yahi chhapi thi)
   var FIXES = [
-    ['राहत गांधी', 'राहुल गांधी'], ['रोहित गांधी', 'राहुल गांधी'], ['राहत ने', 'राहुल ने'],
+    ['राहत गांधी', 'राहुल गांधी'], ['रोहित गांधी', 'राहुल गांधी'],
     ['साहरानपुर', 'सहारनपुर'],
     ['शोभा अख़्तर', 'शोएब अख़्तर'], ['शोभा अख्तर', 'शोएब अख़्तर'], ['शोभित अख्तर', 'शोएब अख़्तर'],
     ['शोभित अख़्तर', 'शोएब अख़्तर'], ['#ShobhaAkhtar', '#ShoaibAkhtar'],
@@ -114,6 +114,11 @@ var QG = (function () {
 
   // Srot mein na milne wale lekin srot ke kisi shabd se bahut milte-julte shabd (naam bigadne ka sanket)
   function nearMisses(text, sourceText) {
+    return nearMissPairs(text, sourceText).map(function (pr) { return pr[0] + ' (स्रोत में: ' + pr[1] + ')'; });
+  }
+
+  /** [[galat shabd, srot ki spelling], ...] */
+  function nearMissPairs(text, sourceText) {
     if (!sourceText) return [];
     var src = {}, out = [], seen = {};
     keyTokens(sourceText).forEach(function (t) { src[t] = 1; });
@@ -127,7 +132,7 @@ var QG = (function () {
         if (stem(s) === st) return;          // sirf vibhakti ka antar
         if (Math.abs(s.length - t.length) > 2) continue;
         var d = lev(t, s), lim = t.length >= 7 ? 2 : 1;
-        if (d > 0 && d <= lim && s[0] === t[0]) { out.push(t + ' (स्रोत में: ' + s + ')'); return; }
+        if (d > 0 && d <= lim && s[0] === t[0]) { out.push([t, s]); return; }
       }
     });
     return out;
@@ -368,7 +373,7 @@ var QG = (function () {
     return { action: action, headline: headline, caption: caption, reasons: reasons, fixes: fixes, warnings: warnings };
   }
 
-  return { reviewPost: reviewPost, fixText: fixText, fixStory: fixStory, isSensitive: isSensitive, cleanSources: cleanSources,
+  return { reviewPost: reviewPost, fixText: fixText, nearMissPairs: nearMissPairs, fixStory: fixStory, isSensitive: isSensitive, cleanSources: cleanSources,
     CONFIG: CONFIG, _similarity: similarity, _nearMisses: nearMisses, _has: has };
 })();
 
