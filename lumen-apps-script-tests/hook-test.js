@@ -78,4 +78,14 @@ t('fix only: fixes still happen', () => {
   vm.runInContext('CFG.QG_FIX_ONLY = false;', ctx);
   assert.ok(r.g.ok && r.s.head.indexOf('शोएब') === 0 && r.s.caption.indexOf('शोभा') === -1);
 });
+t('fix only: an ordinary word is never swapped for a similar one', () => {
+  vm.runInContext('CFG.QG_FIX_ONLY = true;', ctx);
+  [['भारत ने पाकिस्तान को हराया', 'टीम से हटाया गया कप्तान, भारत बनाम पाकिस्तान'], ['अदालत ने फैसला पलटा', 'फैसला पलटना मुश्किल, अदालत'],
+    ['मोटी रकम का खुलासा', 'मोदी ने रकम पर कहा']].forEach(([head, source]) => {
+    const s = base(); s.head = head; s.hook = head;
+    const r = run(s, { headlines: [source], headline_sources: [] }, { title: 'x' });
+    assert.ok(r.g.ok && r.s.head === head, r.s.head);
+  });
+  vm.runInContext('CFG.QG_FIX_ONLY = false;', ctx);
+});
 console.log(n + ' hook tests pass');
