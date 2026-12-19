@@ -8,6 +8,7 @@ vm.createContext(ctx);
 ['Config.js', 'Writer.js', 'QualityGate.js', 'QualityGateHook.js'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
 vm.runInContext('var __recent = []; logRows_ = function () { return __recent; }; unique_ = function (a) { return Array.from(new Set(a)); };', ctx);
+vm.runInContext('CFG.QG_FIX_ONLY = false;', ctx); // the stop tests below; fix-only tests at the end
 const run = (story, research, pick) => vm.runInContext('(function(s,r,p){var f=qualityGateFix_(s,r); s.caption=buildSingleCaption_(s); var g=qualityGateReview_(s,r,p); return {f:f,g:g,s:s};})', ctx)(story, research, pick);
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
 const base = () => ({ kind: 'news', head: '', hook: '', caption_context: 'संदर्भ', news_title: 'आगे क्या?', news: ['पहला तथ्य'],
@@ -59,5 +60,22 @@ t('gate off = unchanged', () => {
   const r = run(s, { headlines: [], headline_sources: [] }, { title: 'x' });
   vm.runInContext('CFG.QUALITY_GATE_ON = true;', ctx);
   assert.ok(r.g.ok && r.s.head.indexOf('शोभा') === 0);
+});
+t('fix only: a post the gate would stop still goes, with the reason noted', () => {
+  vm.runInContext('CFG.QG_FIX_ONLY = true;', ctx);
+  const s = base(); s.head = 'नेतनयाहू ने रैली की योजना बनाई'; s.hook = s.head; s.photo_credits = ['International Color Consortium / Wikimedia Commons'];
+  const r = run(s, { headlines: ['नेतन्याहू ने चुनाव हारने के बाद रैली की योजना बनाई'], headline_sources: [] }, { title: 'x' });
+  const note = vm.runInContext('qualityGateNote_', ctx)(r.f.concat(r.g.fixes), r.g.warnings);
+  vm.runInContext('CFG.QG_FIX_ONLY = false;', ctx);
+  assert.ok(r.g.ok); assert.ok(/would stop \(HOLD\)/.test(note) && /Color Consortium/.test(note), note);
+  // the garbled name took the Google News spelling everywhere
+  assert.ok(r.s.head.indexOf('नेतन्याहू') === 0 && r.s.caption.indexOf('नेतनयाहू') === -1 && /Google News की spelling/.test(note), note);
+});
+t('fix only: fixes still happen', () => {
+  vm.runInContext('CFG.QG_FIX_ONLY = true;', ctx);
+  const s = base(); s.head = 'शोभा अख़्तर ने विराट से अपील की'; s.hook = s.head;
+  const r = run(s, { headlines: ['शोएब अख़्तर ने विराट से अपील की'], headline_sources: [] }, { title: 'x' });
+  vm.runInContext('CFG.QG_FIX_ONLY = false;', ctx);
+  assert.ok(r.g.ok && r.s.head.indexOf('शोएब') === 0 && r.s.caption.indexOf('शोभा') === -1);
 });
 console.log(n + ' hook tests pass');
