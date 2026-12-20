@@ -89,34 +89,92 @@ function quoteNorm_(t) {
  * speech, word for word and whole, and the speaker's name must be in that same headline. The AI only points to them
  * (written.quote, quote_by, quote_by_en).
  */
+let QUOTE_WHY_ = ''; // why the last verifiedQuote_ found no quote, for the log sheet
+
 function verifiedQuote_(written, research, lang) {
   const english = lang === 'en';
   const want = quoteNorm_(written && written.quote);
-  const by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
-  if (!want || !by || want.split(' ').length < 4) return null;
+  let by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
+  QUOTE_WHY_ = '';
+  // English: when the writer named nobody, the speaker is read from the headline itself ("'...': Shubman Gill reveals",
+  // "Hansi Flick says '...'"), and must still pass the same checks and have a Commons photo under that name.
+  if (!by && english) by = headlineSpeaker_(research);
+  if (!by) {
+    QUOTE_WHY_ = 'the writer named no speaker';
+    return null;
+  }
   const TITLES = english
     ? /^(pm|cm|minister|union|chief|president|prime|leader|mp|mla|captain|coach|former|ex|mr|mrs|ms|dr|shri|smt|ji)$/
     : /^(मंत्री|नेता|अध्यक्ष|सांसद|विधायक|सीएम|पीएम|मुख्यमंत्री|प्रधानमंत्री|राष्ट्रपति|कप्तान|कोच|पूर्व|केंद्रीय)$/;
   const names = quoteNorm_(by).split(' ').filter(w => w.length >= 3 && !TITLES.test(w));
-  if (!names.length) return null;
+  if (!names.length) {
+    QUOTE_WHY_ = 'speaker name "' + by + '" is only a title';
+    return null;
+  }
   const SPEECH = english
-    ? /[:,]|\b(says?|said|tells?|told|warns?|slams?|hits out|calls?|urges?|claims?|asks?|vows?|accuses?|appeals?|reacts?|responds?|replies|insists?|declares?|assures?|admits?|questions?|dares?|taunts?|on)\b/i
+    ? /[:,\u2013\u2014]|\s-\s|\b(says?|said|tells?|told|warns?|slams?|hits out|calls?|urges?|claims?|asks?|vows?|accuses?|appeals?|reacts?|responds?|replies|insists?|declares?|assures?|admits?|questions?|dares?|taunts?|on|hails?|praises?|lauds?|reveals?|recalls?|opens up|explains?|thanks?|defends?|blasts?|labels?|believes?|feels?|hopes?|wants?|quips?|jokes?|writes?|posts?|shares?|adds?|notes?|states?|remarks?|predicts?|confirms?|denies?|expresses?)\b/i
     : /[:,]|बोल|कह|बयान|चेताव|जवाब|दाव|तंज|धमक|वाद|आरोप|अपील/;
+  // Every quoted span of 4+ words in a headline that reports speech and names the speaker. The words always come from
+  // the headline itself: the writer's own copy only picks among them (exact match first), so a quote the writer
+  // copied with a small slip still comes out word for word as the headline has it (20 Dec 2026).
+  const found = [];
+  let spans = 0;
   for (const h of research.headline_sources || []) {
     const title = String(h.title || '');
     if (english ? /[\u0900-\u097f]/.test(title) || !/[A-Za-z]/.test(title) : !/[\u0900-\u097f]/.test(title)) continue;
     for (const m of quoteSpans_(title, english)) {
       const inside = m.text.replace(/\s+/g, ' ').replace(/^[\s,.:;।-]+|[\s,:;-]+$/g, '');
-      if (quoteNorm_(inside) !== want) continue;
+      if (quoteNorm_(inside).split(' ').length < 4) continue;
+      spans++;
       const rest = title.replace(m.whole, ' ');
       if (!SPEECH.test(rest)) continue;
       const restWords = quoteNorm_(rest).split(' ');
       if (!names.some(n => restWords.indexOf(n) >= 0)) continue;
-      return { text: inside, by: by.slice(0, 60), byEn: String(written.quote_by_en || (english ? by : '')).trim().slice(0, 60),
-        source: h.source || '' };
+      found.push({ text: inside, source: h.source || '', exact: quoteNorm_(inside) === want });
     }
   }
-  return null;
+  if (!found.length) {
+    QUOTE_WHY_ = spans ? `no headline quote names "${by}" as the speaker` : 'no headline has a quote of 4+ words';
+    return null;
+  }
+  const pickQ = found.find(f => f.exact) || (want ? found.find(f => closeQuote_(quoteNorm_(f.text), want)) : null) ||
+    (found.length === 1 ? found[0] : null);
+  if (!pickQ) {
+    QUOTE_WHY_ = 'the writer\'s quote matches none of the headline quotes';
+    return null;
+  }
+  return { text: pickQ.text, by: by.slice(0, 60), byEn: String(written.quote_by_en || (english ? by : '')).trim().slice(0, 60),
+    source: pickQ.source };
+}
+
+const SPEAKER_TITLES = /^(PM|CM|Minister|Union|Chief|President|Prime|Leader|MP|MLA|Captain|Coach|Former|Ex|Mr|Mrs|Ms|Dr|Shri|Smt|Actor|Actress|Star|Skipper|Batter|Pacer|Spinner|Director|CEO|Founder|Chairman|Governor|Judge|Justice|Scientist|Professor|Prof|Sir|Lord|King|Queen|Prince)$/;
+
+/** The person named next to a quote in an English headline: "'...': Name verb" or "Name says '...'", or ''. */
+function headlineSpeaker_(research) {
+  const NAME = "((?:[A-Z][A-Za-z.'\\u2019-]+ ){0,3}[A-Z][A-Za-z.'\\u2019-]+)";
+  for (const h of research.headline_sources || []) {
+    const title = String(h.title || '').replace(/\s+-\s+[^-]+$/, ''); // outlet name after the last " - "
+    if (/[\u0900-\u097f]/.test(title)) continue;
+    for (const m of quoteSpans_(title, true)) {
+      if (quoteNorm_(m.text).split(' ').length < 4) continue;
+      const after = title.slice(title.indexOf(m.whole) + m.whole.length);
+      const before = title.slice(0, title.indexOf(m.whole));
+      const a = new RegExp('^\\s*[:,\\u2013\\u2014-]?\\s*(?:says |said )?' + NAME).exec(after);
+      const b = new RegExp(NAME + '\\s+(?:says|said|tells|told|on|to)\\s*[:,]?\\s*$').exec(before);
+      const raw = (a && a[1]) || (b && b[1]) || '';
+      const words = raw.split(' ').filter(w => !SPEAKER_TITLES.test(w.replace(/[.']+$/, '')));
+      // A name is 2-3 words; stop at the first word that is a verb in lower case is already done by the capital rule.
+      if (words.length >= 2) return words.slice(0, 3).join(' ').replace(/['\u2019]s$/, '');
+    }
+  }
+  return '';
+}
+
+/** Two quotes that share at least 80% of their words (a small slip in the writer's copy). */
+function closeQuote_(a, b) {
+  const A = a.split(' '), B = b.split(' ');
+  const shared = A.filter(w => B.indexOf(w) >= 0).length;
+  return shared / Math.max(A.length, B.length) >= 0.8;
 }
 
 /**
@@ -153,11 +211,15 @@ function storyHasQuote_(c) {
 /** A free photo of the speaker from Wikimedia Commons (the full name must be in the file name), or []. */
 function speakerPhoto_(quote, deadline) {
   const name = quote.byEn.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (name.split(' ').length < 2) return [];
+  if (name.split(' ').length < 2) {
+    QUOTE_WHY_ = `speaker "${quote.byEn || quote.by}" has no full English name for the photo search`;
+    return [];
+  }
   try {
     const list = commonsImages_([name], deadline)
       .filter(c => !/stadium|road|airport|nagar|temple|statue|signature|grave|logo|poster|map\b|\.svg|hospital|college|university|station/i.test(c.page));
-    for (const c of list.slice(0, 2)) {
+    if (!list.length) QUOTE_WHY_ = `no Wikimedia Commons photo named "${name}"`;
+    for (const c of list.slice(0, 4)) {
       if (Date.now() > deadline) break;
       const ph = downloadPhoto_(c.url, 600);
       if (!ph) continue;
@@ -166,6 +228,7 @@ function speakerPhoto_(quote, deadline) {
       if (!v.ok || v.logo) continue;
       return [Object.assign(ph, { article: c.page, outlet: 'Wikimedia Commons', credit: c.credit, posX: v.x, posY: v.y, fit: 'cover' })];
     }
+    if (list.length) QUOTE_WHY_ = `no Commons photo of "${name}" passed the photo check`;
   } catch (e) {
     console.warn('Speaker photo: ' + e.message);
   }

@@ -456,7 +456,7 @@ function prepareStory_(pick, opts) {
   }
   // Quotes only (CFG.NEWS_QUOTES_ONLY): no checked quote with a photo of the speaker, no post.
   if (flexible && CFG.NEWS_QUOTES_ONLY && !quote) {
-    return { ok: false, reason: 'quotes only: no quote checked word for word against the headlines, or no free photo of the speaker' };
+    return { ok: false, reason: 'quotes only: ' + (QUOTE_WHY_ || 'no quote checked word for word against the headlines, or no free photo of the speaker') };
   }
   if (!quote) {
     photos = findPhotos_(photoArticles_(research, pick), story, research, deadline,

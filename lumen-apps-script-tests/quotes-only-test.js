@@ -43,10 +43,15 @@ t('no quote in the writing: not posted, and no news photo is looked for', () => 
   const r = prep({ title: 'Mine blast toll rises to 50 - Reuters', main: true, kind: 'news', tier: 'top', news: [] }, story({}));
   assert.ok(!r.ok && /quotes only/.test(r.reason), r.reason);
 });
-t('a quote the headline does not have word for word: not posted', () => {
+t('a writer quote with a slip: the card carries the headline words, not the writer\'s', () => {
   const r = prep({ title: "'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] },
     story({ quote: 'We will never give up this fight at all', quote_by: 'Rahul Gandhi', quote_by_en: 'Rahul Gandhi' }));
-  assert.ok(!r.ok && /quotes only/.test(r.reason), r.reason);
+  assert.ok(r.ok, r.reason); assert.strictEqual(r.story.quote.text, 'We will not back down from this fight');
+});
+t('the log says why a story was not posted', () => {
+  const r = prep({ title: "'We will not back down from this fight': Opposition at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] },
+    story({ quote: 'We will not back down from this fight', quote_by: 'Rahul Gandhi', quote_by_en: 'Rahul Gandhi' }));
+  assert.ok(!r.ok && /names "Rahul Gandhi"/.test(r.reason), r.reason);
 });
 t('no free photo of the speaker: not posted', () => {
   const r = prep({ title: "'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] },
