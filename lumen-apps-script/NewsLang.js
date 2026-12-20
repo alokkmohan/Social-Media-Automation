@@ -233,6 +233,19 @@ function checkNewsFeeds() {
  * like a real post.
  */
 function previewEnglishPost() {
+  // English for this run whatever Config.js says, so the preview also works in a test copy of the script or before
+  // NEWS_LANG_MODE is changed (only this run's settings change, nothing is saved).
+  const was = CFG.NEWS_LANG_MODE;
+  CFG.NEWS_LANG_MODE = 'english';
+  try {
+    previewEnglishPost_();
+  } finally {
+    CFG.NEWS_LANG_MODE = was;
+    RENDER_LANG_ = 'hi';
+  }
+}
+
+function previewEnglishPost_() {
   const t0 = Date.now();
   const cands = mainNewsPicks_(mainNewsCandidates_(), 12);
   if (!cands.length) throw new Error('No stories on the news pages right now (run checkNewsFeeds).');
@@ -255,7 +268,6 @@ function previewEnglishPost() {
     out.createFile(res.story.slug + '-caption.txt', res.story.caption);
     console.log(`Story: ${pick.title}\nNotes: ${res.notes}\nSlides: https://docs.google.com/presentation/d/${drawn.presId}/edit\n` +
       `Folder: ${out.getUrl()}`);
-    RENDER_LANG_ = 'hi';
     return;
   }
   console.log('No preview made. Tried:\n' + tried.join('\n'));

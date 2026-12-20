@@ -228,5 +228,5 @@ Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_
 - **Slides:** English text ki chaudai Noto Sans ke har akshar ki naapi chaudai se (Render.js LATIN_EM); Hindi/Ved slides
   ka layout nahi badla.
 - **Preview:** `previewEnglishPost()`: agli khabar asli post ki tarah (research, likhna, photo, gate) bana kar slides
-  Drive folder "english-preview" mein; kuch post nahi hota, log sheet mein kuch nahi judta. Har run agli khabar leta hai.
+  Drive folder "english-preview" mein; kuch post nahi hota, log sheet mein kuch nahi judta. Har run agli khabar leta hai, aur Config.js kuch bhi kahe, English mein banata hai (test copy mein bhi chalta hai; us copy mein setup() na chalayein, taaki trigger na banein).
 - **Wapas Hindi:** `NEWS_LANG_MODE: 'hindi'` (pehle jaisa) ya `'auto'` (rajya ki bhasha), phir `clasp --user lumen push`.
