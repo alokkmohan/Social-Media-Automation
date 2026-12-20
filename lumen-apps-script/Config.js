@@ -201,10 +201,12 @@ const CFG = {
       backup: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-IN&gl=IN&ceid=IN:en',
     },
     // For quotes of actors, scientists and about AI (user, 20 Dec 2026: "kisi neta abhineta khiladi ya kisi known person
-    // ne kuch kaha kisi scientist ne kaha ya AI par quotes sab cover karna hai").
+    // ne kuch kaha kisi scientist ne kaha ya AI par quotes sab cover karna hai"; "finance bhi").
     { name: 'Entertainment', url: 'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en' },
     { name: 'Science', url: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en' },
     { name: 'Technology', url: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en' },
+    // Finance: RBI, ministers, CEOs (user, 20 Dec 2026: "finance bhi").
+    { name: 'Business', url: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-IN&gl=IN&ceid=IN:en' },
     { name: 'AI', url: 'https://news.google.com/rss/search?q=%22artificial+intelligence%22+OR+AI+when:1d&hl=en-IN&gl=IN&ceid=IN:en' },
   ],
   PHOTO_BUDGET_S: 100,

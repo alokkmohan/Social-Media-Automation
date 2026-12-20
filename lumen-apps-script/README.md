@@ -214,7 +214,7 @@ Keys कभी code में नहीं, सिर्फ़ Script properties
 
 Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_LANG_MODE: 'english'` (Config.js):
 
-- **Khabar kahan se:** Google News ke English (India) page: `CFG.MAIN_NEWS_FEEDS_EN` (Top stories, Sports, Entertainment, Science, Technology, AI;
+- **Khabar kahan se:** Google News ke English (India) page: `CFG.MAIN_NEWS_FEEDS_EN` (Top stories, Sports, Entertainment, Science, Technology, Business, AI;
   backup: Google News India top stories aur sports). Writer naam English headlines se copy karta hai, anuvaad nahi.
   `checkNewsFeeds()` chala kar dekhein ki har page kya de raha hai.
 - **Har post English mein:** news aur tech dono; slides, caption, labels (Latest, Follow, Swipe for the full story),
@@ -237,7 +237,7 @@ Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_
 Alok: "tum keval quotes post karo, baki sari news ko chhod do, yadi kisi news me kisi ne kuch kaha ho to bas quotes bana ke
 dal do", "tum bas image bana ke auto post". `CFG.NEWS_QUOTES_ONLY: true`, `NEWS_QUOTE_GAP: 0` (Config.js):
 
-- **Kaun si khabar:** chhe English page (Top stories, Sports, Entertainment, Science, Technology, AI search) se, sirf wo jiske Google News headline (apni ya doosre outlet ki) mein kisi ke 4+ shabd quotation marks
+- **Kaun si khabar:** saat English page (Top stories, Sports, Entertainment, Science, Technology, Business, AI search) se, sirf wo jiske Google News headline (apni ya doosre outlet ki) mein kisi ke 4+ shabd quotation marks
   mein hon. Baaki khabrein bina kisi AI kaam ke chhod di jaati hain (storyHasQuote_, NewsStyles.js).
 - **Quote ki jaanch:** writer sirf batata hai ki kaun sa quote aur kisne kaha; quote tabhi banta hai jab wahi shabd,
   poore aur hu-ba-hu, kisi headline mein quotation marks ke beech hon, aur bolne wale ka naam usi headline mein ho

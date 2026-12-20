@@ -25,7 +25,7 @@ t('every story is English, a state story too', () => {
 });
 t('news comes from the English Google News pages', () => {
   const feeds = ev('mainNewsFeeds_()');
-  assert.strictEqual(JSON.stringify(feeds.map(f => f.name)), JSON.stringify(['Top stories', 'Sports', 'Entertainment', 'Science', 'Technology', 'AI']));
+  assert.strictEqual(JSON.stringify(feeds.map(f => f.name)), JSON.stringify(['Top stories', 'Sports', 'Entertainment', 'Science', 'Technology', 'Business', 'AI']));
   feeds.forEach(f => { assert.ok(/hl=en-IN&gl=IN&ceid=IN:en$/.test(f.url) && (!f.backup || /hl=en-IN/.test(f.backup)), f.url); });
   ev("CFG.NEWS_LANG_MODE = 'auto'"); assert.ok(/hl=hi/.test(ev('mainNewsFeeds_()')[0].url)); ev("CFG.NEWS_LANG_MODE = 'english'");
 });
