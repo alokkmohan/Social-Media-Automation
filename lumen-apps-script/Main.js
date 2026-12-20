@@ -317,10 +317,11 @@ function runPipeline_(enforceGap, hourly) {
     let picks;
     if (hourly) {
       // News posts (user, 17 Dec 2026): every new story of the chosen Google News pages, in order, no AI picker.
-      const cands = mainNewsCandidates_().filter(c => !isDuplicateTopic_(c.title, recent));
-      picks = mainNewsPicks_(cands, 4);
+      const cands = mainNewsCandidates_().filter(c => !isDuplicateTopic_(c.title, recent))
+        .filter(c => !CFG.NEWS_QUOTES_ONLY || storyHasQuote_(c));
+      picks = mainNewsPicks_(cands, CFG.NEWS_QUOTES_ONLY ? 6 : 4);
       if (!picks.length) {
-        console.log(`Google News: nothing new to post (${secondsSince_(t0)} s).`);
+        console.log(`Google News: nothing new to post${CFG.NEWS_QUOTES_ONLY ? ' (no new story quotes anyone)' : ''} (${secondsSince_(t0)} s).`);
         return;
       }
       console.log(`Google News: ${cands.length} new stories not posted yet (${secondsSince_(t0)} s)`);
@@ -400,7 +401,8 @@ function prepareStory_(pick, opts) {
   // Reels: as many cards (and slides) as the story's details need.
   const flexible = single && CFG.HOURLY_AS_REEL;
   // Language (NewsLang.js): state news in the state's language, international news in English, the rest in Hindi.
-  const langInfo = flexible ? newsLanguageFor_(pick.title, research.headlines.slice(1)) : { lang: 'hi', why: 'tech' };
+  const langInfo = flexible ? newsLanguageFor_(pick.title, research.headlines.slice(1))
+    : { lang: newsLangMode_() === 'english' ? 'en' : 'hi', why: 'tech' };
   const lang = langInfo.lang;
   research.lang = lang;
   research.lang_why = langInfo.why;
@@ -441,7 +443,8 @@ function prepareStory_(pick, opts) {
   const styleInfo = flexible && CFG.NEWS_STYLE_MODE === 'auto' ? decideNewsStyle_(story) : null;
   let style = flexible ? (styleInfo ? styleInfo.style : plannedNewsStyle_()) : '';
   let photos = [];
-  let quote = flexible && lang === 'hi' && quoteTurn_() ? verifiedQuote_(written, research) : null;
+  // Quote cards (Hindi and English): a person's own words on their photo, an image post (NewsStyles.js).
+  let quote = flexible && quoteLang_(lang) && quoteTurn_() ? verifiedQuote_(written, research, lang) : null;
   if (quote) {
     photos = speakerPhoto_(quote, Date.now() + 25000);
     if (photos.length) {
@@ -450,6 +453,10 @@ function prepareStory_(pick, opts) {
     } else {
       quote = null; // no photo of the speaker: an ordinary news post instead
     }
+  }
+  // Quotes only (CFG.NEWS_QUOTES_ONLY): no checked quote with a photo of the speaker, no post.
+  if (flexible && CFG.NEWS_QUOTES_ONLY && !quote) {
+    return { ok: false, reason: 'quotes only: ' + (QUOTE_WHY_ || 'no quote checked word for word against the headlines, or no free photo of the speaker') };
   }
   if (!quote) {
     photos = findPhotos_(photoArticles_(research, pick), story, research, deadline,

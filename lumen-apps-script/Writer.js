@@ -43,8 +43,8 @@ function storySchema_(news, lang) {
   props.event_date = { type: 'STRING' };
   // Quotes only in Hindi (they are checked word for word against Hindi headlines); other languages also give the
   // headline in Hindi (head_hi), so that the names can be checked against the Hindi Google News headlines.
-  const extra = (news && (!lang || lang === 'hi') ? ['quote', 'quote_by', 'quote_by_en'] : [])
-    .concat(lang && lang !== 'hi' ? ['head_hi'] : []);
+  const extra = (news && quoteLang_(lang) ? ['quote', 'quote_by', 'quote_by_en'] : [])
+    .concat(needsHeadHi_(lang) ? ['head_hi'] : []);
   extra.forEach(f => { props[f] = { type: 'STRING' }; });
   const all = ['event_date'].concat(STORY_FIELDS, extra);
   return { type: 'OBJECT', properties: props, required: all, propertyOrdering: all };
@@ -482,12 +482,24 @@ const QUOTE_RULES = `
 - quote: only if one of the Hindi headlines above has a named person's own statement (at least 4 words) inside quotation marks: copy the words between the marks exactly, complete, without the marks. Never translate, shorten or make one up. Empty for anything else: a title or slogan in quotes, an unnamed speaker, an insult, abuse, or words against a religion, caste or community.
 - quote_by: the speaker's name in Hindi as written in that headline (name only). quote_by_en: the same person's full name in English. Both empty when quote is empty.`;
 
+/** The same rules for English posts (user, 20 Dec 2026: quotes should be the biggest part of the channel). */
+const QUOTE_RULES_EN = `
+- quote: only if one of the English headlines above has a named person's own statement (at least 4 words) inside quotation marks: copy the words between the marks exactly, complete, without the marks. Never translate, shorten, fix or make one up. Empty for anything else: a title or slogan in quotes, an unnamed speaker, an insult, abuse, or words against a religion, caste or community.
+- quote_by: the speaker's name as written in that headline (name only, no title like PM or Minister). quote_by_en: the same person's full name in English. Both empty when quote is empty.`;
+
+/** Languages whose posts can be a quote card: Hindi and English (their headlines are checked word for word). */
+function quoteLang_(lang) {
+  return !lang || lang === 'hi' || lang === 'en';
+}
+
 /** The story's Hindi headlines, given to the writer only so that names are copied from them instead of re-spelled. */
 function nameGuide_(research) {
-  const list = (research.headlines || []).filter(t => /[\u0900-\u097f]/.test(t));
+  // English-only mode: the Google News headlines are English, so the names are copied from them.
+  const english = research.lang === 'en' && !needsHeadHi_('en');
+  const list = (research.headlines || []).filter(t => english ? !/[\u0900-\u097f]/.test(t) && /[A-Za-z]/.test(t) : /[\u0900-\u097f]/.test(t));
   if (!list.length) return '';
   return `
-Hindi headlines of this story in other outlets. Use them for SPELLING ONLY, not as facts: write every name of a person, place, team or party letter by letter as it is written here, never your own spelling or a translation:
+${english ? 'English' : 'Hindi'} headlines of this story in other outlets. Use them for SPELLING ONLY, not as facts: write every name of a person, place, team or party letter by letter as it is written here, never your own spelling or a translation:
 ${list.map(t => '- ' + t).join('\n')}
 `;
 }
@@ -500,8 +512,9 @@ function langStyleRules_(flexible, lang) {
   return rules
     .replace(/- Simple everyday Hindi in Devanagari[^\n]*/,
       `- Write EVERY text field (head, head_marked, sub, pill, cards, titles, q, hook, caption fields) in simple everyday ${name}${lang === 'en' ? '' : ' in its own script'}, like a friend explaining; not in Hindi. Keep common tech words and brand names in English script. Numbers as digits. Never exaggerate beyond the facts. No long dashes, no emojis, no links.
-- Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling' : `written in ${name} script as people of that state write them`}; never a different person or place.
-- head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.`)
+- Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling, as in the headlines above' : `written in ${name} script as people of that state write them`}; never a different person or place.${needsHeadHi_(lang) ? `
+- head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.` : ''}`)
+    .replace('ending with "।".', fullStop_(lang) === '।' ? 'ending with "।".' : 'ending with a full stop ".", never "।".')
     .replace('pill: a 1-2 word topic label, e.g.', `pill: a 1-2 word topic label in ${name}, like these Hindi ones:`)
     .replace('background_title: a short question like "हुआ क्या था?"', `background_title: a short question in ${name} like "What happened?"`)
     .replace('not "क्या यह राजनीतिक उत्पीड़न है?"', 'not "is this political harassment?"');
@@ -519,7 +532,7 @@ Verified facts:
 ${factList_(research)}
 ${nameGuide_(research)}
 ${langStyleRules_(flexible, lang)}
-- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible && lang === 'hi' ? QUOTE_RULES : ''}
+- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible && lang === 'hi' ? QUOTE_RULES : flexible && lang === 'en' ? QUOTE_RULES_EN : ''}
 
 A complete example of a good post (a different story):
 ${JSON.stringify(EXAMPLE_POST, null, 1)}`;
@@ -582,10 +595,17 @@ const SPELLING = [
   [/सिर्फ(?!़)/g, 'सिर्फ़'], [/तरफ(?!़)/g, 'तरफ़'], [/आवाज(?!़)/g, 'आवाज़'],
 ];
 
+/** The full stop of a language: "।" (Hindi, Marathi, Bangla, Assamese, Odia, Punjabi) or "." (English and the rest). */
+function fullStop_(lang) {
+  return !lang || ['hi', 'mr', 'bn', 'as', 'or', 'pa'].indexOf(lang) >= 0 ? '।' : '.';
+}
+
 function cleanText_(t, lang) {
   let s = String(t == null ? '' : t).replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
   // Hindi nukta spellings only for Hindi (Marathi writes फोन, जास्त without nukta).
   if (!lang || lang === 'hi') SPELLING.forEach(([re, to]) => { s = s.replace(re, to); });
+  // English and the other "." languages: a Hindi "।" the writer copied from the Hindi example becomes "." (20 Dec 2026).
+  if (fullStop_(lang) === '.') s = s.replace(/\s*।\s*/g, '. ').trim();
   return s;
 }
 
@@ -603,7 +623,11 @@ function normaliseStory_(raw) {
   });
   s.lang = lang;
   if (raw.head_hi) s.head_hi = cleanText_(raw.head_hi, 'hi');
-  const endCard = t => (/[।?!]$/.test(t) ? t : t.replace(/\.$/, '') + '।');
+  // Card sentences end with "।" in Hindi and the other languages that use it, with "." in English and the rest.
+  const stop = fullStop_(lang);
+  const endCard = stop === '।'
+    ? t => (/[।?!]$/.test(t) ? t : t.replace(/\.$/, '') + '।')
+    : t => (/[.?!]$/.test(t) ? t : t.replace(/।$/, '') + '.');
   s.background = s.background.map(endCard);
   s.news = s.news.map(endCard);
   s.shock = endCard(s.shock);
@@ -666,6 +690,20 @@ function checkStory_(s, flexible) {
   return p.concat(layoutProblems_(s));
 }
 
+/**
+ * The caption's hashtags: up to 3 of the writer's, then the page's own tag (#LatestNews for English news, #TechNews),
+ * which is always there (20 Dec 2026: the first English post had none, because the writer gave 3).
+ */
+function captionTags_(tags, extraTag) {
+  const own = tags.filter(t => t.toLowerCase() !== extraTag.toLowerCase()).slice(0, 3);
+  return own.concat([extraTag]);
+}
+
+/** A caption in English (or another "." language) never keeps a Hindi "।" (20 Dec 2026: caption bullets ended in "।"). */
+function captionStop_(caption, lang) {
+  return fullStop_(lang || 'hi') === '.' ? caption.replace(/\.?[ \t]*।/g, '.') : caption;
+}
+
 function buildCaption_(s) {
   let h = 0;
   const seed = String(s.slug || s.head || '');
@@ -682,9 +720,9 @@ function buildCaption_(s) {
   const swipe = hindi ? swipeLine : '';
   const srcLead = hindi ? ['स्रोत: ', 'जानकारी के स्रोत: ', 'रिपोर्ट्स: '][(h >>> 4) % 3] : L_('sources', s.lang);
   const tags = (s.hashtags || []).map(t => '#' + t);
-  const extraTag = s.kind === 'news' ? '#HindiNews' : '#TechNews';
-  if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
-  return [
+  const extraTag = s.kind === 'news' ? '#' + (LANGS[s.lang || 'hi'] || LANGS.hi).tag : '#TechNews';
+  const allTags = captionTags_(tags, extraTag);
+  return captionStop_([
     s.hook,
     s.caption_context,
     shockLead + s.caption_shock,
@@ -692,8 +730,8 @@ function buildCaption_(s) {
     (s.sources || []).length ? srcLead + s.sources.join(', ') : '',
     (s.photo_credits || []).length ? L_('photo', s.lang || 'hi') + s.photo_credits.join('; ') : '',
     s.q,
-    tags.slice(0, 4).join(' '),
-  ].filter(Boolean).join('\n\n');
+    allTags.join(' '),
+  ].filter(Boolean).join('\n\n'), s.lang);
 }
 
 /** Caption of a one-image post (hourly news): the image has only the headline, so the caption tells the story. */
@@ -701,11 +739,11 @@ function buildSingleCaption_(s) {
   const lang = s.lang || 'hi';
   const tags = (s.hashtags || []).map(t => '#' + t);
   const extraTag = s.kind === 'news' ? '#' + (LANGS[lang] || LANGS.hi).tag : '#TechNews';
-  if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
+  const allTags = captionTags_(tags, extraTag);
   const answer = (s.news || []).length
     ? String(s.news_title || s.caption_question || '').replace(/[?।\s]*$/, '?') + '\n' + s.news.map(t => '• ' + t).join('\n')
     : '';
-  return [
+  return captionStop_([
     s.hook,
     s.caption_context,
     s.caption_shock,
@@ -713,8 +751,8 @@ function buildSingleCaption_(s) {
     (s.sources || []).length ? L_('sources', lang) + s.sources.join(', ') : '',
     (s.photo_credits || []).length ? L_('photo', lang) + s.photo_credits.join('; ') : '',
     s.q,
-    tags.slice(0, 4).join(' '),
-  ].filter(Boolean).join('\n\n');
+    allTags.join(' '),
+  ].filter(Boolean).join('\n\n'), lang);
 }
 
 /** The caption a saved post gets (one-image posts and carousels differ). */

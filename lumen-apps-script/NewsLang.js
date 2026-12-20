@@ -4,13 +4,15 @@
  *   international (a foreign country or world body, and nothing about India)  -> English
  *   one state is the subject (its name, capital or a big city; no national marker in the main headline) -> its language
  *   everything else (national news, Hindi-belt states, unclear)  -> Hindi
- * CFG.NEWS_LANG_MODE: 'auto' (this) or 'hindi' (every post in Hindi, as before).
+ * CFG.NEWS_LANG_MODE: 'auto' (this), 'hindi' (every post in Hindi, as before) or 'english' (every post in English:
+ * user, 20 Dec 2026, "groq hindi sahi se nahi likh sakta, ab keval english me news"; the news then comes from the
+ * English Google News pages, CFG.MAIN_NEWS_FEEDS_EN).
  */
 
 /** Languages the page can post in: name for the writer, script test, font on the slides, labels. */
 const LANGS = {
   hi: { name: 'Hindi', script: /[\u0900-\u097f]/, font: 'Noto Sans Devanagari', tag: 'HindiNews' },
-  en: { name: 'English', script: /[A-Za-z]/, font: 'Noto Sans', tag: 'WorldNews' },
+  en: { name: 'English', script: /[A-Za-z]/, font: 'Noto Sans', tag: 'LatestNews' },
   mr: { name: 'Marathi', script: /[\u0900-\u097f]/, font: 'Noto Sans Devanagari', tag: 'MarathiNews' },
   gu: { name: 'Gujarati', script: /[\u0a80-\u0aff]/, font: 'Noto Sans Gujarati', tag: 'GujaratiNews' },
   pa: { name: 'Punjabi (Gurmukhi script)', script: /[\u0a00-\u0a7f]/, font: 'Noto Sans Gurmukhi', tag: 'PunjabiNews' },
@@ -117,8 +119,24 @@ function hasWord_(text, words) {
  * {lang, scope, state, why} for a story. `title`: the story's main Google News headline; `others`: the same story's
  * headlines in other outlets.
  */
+function newsLangMode_() {
+  return (typeof CFG !== 'undefined' && CFG.NEWS_LANG_MODE) || 'auto';
+}
+
+/** True when a post in `lang` must also carry its headline in Hindi (head_hi), to check its names against the Hindi
+ * Google News headlines. Not in English-only mode: the headlines are then English, so names are checked directly. */
+function needsHeadHi_(lang) {
+  return Boolean(lang) && lang !== 'hi' && newsLangMode_() !== 'english';
+}
+
+/** The Google News pages the news posts come from: the English ones in English-only mode. */
+function mainNewsFeeds_() {
+  return newsLangMode_() === 'english' && CFG.MAIN_NEWS_FEEDS_EN ? CFG.MAIN_NEWS_FEEDS_EN : CFG.MAIN_NEWS_FEEDS;
+}
+
 function newsLanguageFor_(title, others) {
-  const mode = (typeof CFG !== 'undefined' && CFG.NEWS_LANG_MODE) || 'auto';
+  const mode = newsLangMode_();
+  if (mode === 'english') return { lang: 'en', scope: 'fixed', state: '', why: 'English only' };
   if (mode !== 'auto') return { lang: 'hi', scope: 'fixed', state: '', why: 'NEWS_LANG_MODE ' + mode };
   const main = String(title || '');
   const all = [main].concat(others || []).join('\n');
@@ -187,4 +205,70 @@ function previewLanguageSlides() {
   });
   RENDER_LANG_ = 'hi';
   console.log('Folder: ' + folder.getUrl());
+}
+
+/**
+ * Run from the editor: logs the first 8 stories of each Google News page the news posts come from now
+ * (mainNewsFeeds_), and of its backup. Posts nothing.
+ */
+function checkNewsFeeds() {
+  mainNewsFeeds_().forEach(feed => {
+    [['page', feed.url], ['backup', feed.backup]].filter(x => x[1]).forEach(([what, url]) => {
+      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) {
+        console.log(`${feed.name} ${what}: HTTP ${res.getResponseCode()}`);
+        return;
+      }
+      const ch = XmlService.parse(res.getContentText()).getRootElement().getChild('channel');
+      const items = ch.getChildren('item').slice(0, 8).map((it, i) => `  ${i + 1}. ${it.getChildText('title')}`);
+      console.log(`${feed.name} ${what} ("${ch.getChildText('title')}"):\n${items.join('\n')}`);
+    });
+  });
+}
+
+/**
+ * Run from the editor: writes the next English news post from the news pages (research, writing, photos, Quality
+ * Gate, the same steps as a real post) and draws its slides into the Drive folder "english-preview". Each run takes
+ * the next story (script property PREVIEW_EN_NEXT). Posts nothing and adds nothing to the log sheet. Uses the AI keys
+ * like a real post.
+ */
+function previewEnglishPost() {
+  // English for this run whatever Config.js says, so the preview also works in a test copy of the script or before
+  // NEWS_LANG_MODE is changed (only this run's settings change, nothing is saved).
+  const was = CFG.NEWS_LANG_MODE;
+  CFG.NEWS_LANG_MODE = 'english';
+  try {
+    previewEnglishPost_();
+  } finally {
+    CFG.NEWS_LANG_MODE = was;
+    RENDER_LANG_ = 'hi';
+  }
+}
+
+function previewEnglishPost_() {
+  const t0 = Date.now();
+  const cands = mainNewsPicks_(mainNewsCandidates_(), 12);
+  if (!cands.length) throw new Error('No stories on the news pages right now (run checkNewsFeeds).');
+  let next = Number(prop_('PREVIEW_EN_NEXT', '0')) || 0;
+  const out = postFolder_('english-preview');
+  const tried = [];
+  while (Date.now() - t0 < 200000 && tried.length < 3) {
+    const pick = cands[next % cands.length];
+    next++;
+    props_().setProperty('PREVIEW_EN_NEXT', String(next));
+    const res = prepareStory_(pick, { single: true });
+    if (!res.ok) {
+      tried.push(`${pick.title}: ${res.reason}`);
+      continue;
+    }
+    const saved = savePrepared_(res);
+    const post = readPost_(saved);
+    const drawn = renderPost_(post, out);
+    drawn.images.forEach((b, i) => out.createFile(b.copyBlob().setName(`${res.story.slug}-${i + 1}.png`)));
+    out.createFile(res.story.slug + '-caption.txt', res.story.caption);
+    console.log(`Story: ${pick.title}\nNotes: ${res.notes}\nSlides: https://docs.google.com/presentation/d/${drawn.presId}/edit\n` +
+      `Folder: ${out.getUrl()}`);
+    return;
+  }
+  console.log('No preview made. Tried:\n' + tried.join('\n'));
 }

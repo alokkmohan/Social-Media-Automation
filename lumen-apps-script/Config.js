@@ -76,7 +76,14 @@ const CFG = {
   // Mixed formats (20 Dec 2026, see NewsStyles.js). A story without a photo is not posted. A real
   // statement becomes a "quote" card when there is a photo of the speaker (at least NEWS_QUOTE_GAP other posts between two of them).
   NEWS_STYLE_PATTERN: ['reel', 'photo', 'album', 'photo', 'reel'],
-  NEWS_QUOTE_GAP: 3,
+  // 0: every news item that is a named person's statement, with a free photo of them, becomes a quote card (user, 20 Dec
+  // 2026: "is news channel me sabse jayda quotes cover karo ... photo par ... reel me dalne ki jarurat nahi hai").
+  NEWS_QUOTE_GAP: 0,
+  // Only quote cards (user, 20 Dec 2026: "tum keval quotes post karo, baki sari news ko chhod do, yadi kisi news me kisi
+  // ne kuch kaha ho to bas quotes bana ke dal do"): a story whose headlines quote no named person is skipped before any
+  // AI work, and a story whose quote can't be checked word for word, or has no free photo of the speaker, is not posted.
+  // false = every news story as before (reel, photo or album).
+  NEWS_QUOTES_ONLY: true,
   // Quality Gate (QualityGate.js + QualityGateHook.js), user 20 Dec 2026: "Gate jod do", "han change karo script".
   // Every news post is checked before it is saved and sent: known wrong names/words are fixed on the slides and in the
   // caption; a post whose headline name does not match the Google News headlines, a known wrong fact, a comment used as
@@ -93,9 +100,10 @@ const CFG = {
   // jis rajya se judi ho uski bhasha me jaye, internatioal news english me".
   // NEWS_STYLE_MODE 'auto': the story decides (decideNewsStyle_, NewsStyles.js); 'pattern': NEWS_STYLE_PATTERN in turn.
   // NEWS_LANG_MODE 'auto': state news in the state's language, international news in English, the rest in Hindi
-  // (newsLanguageFor_, NewsLang.js); 'hindi': every post in Hindi.
+  // (newsLanguageFor_, NewsLang.js); 'hindi': every post in Hindi; 'english': every post in English, with the news taken
+  // from MAIN_NEWS_FEEDS_EN (user, 20 Dec 2026: "groq hindi sahi se nahi likh sakta, ab keval english me news").
   NEWS_STYLE_MODE: 'auto',
-  NEWS_LANG_MODE: 'auto',
+  NEWS_LANG_MODE: 'english',
   QG_QUIET_HOURS: false,
   // User, 20 Dec 2026: "Bina photo ke koi reel nahi jayegi. Agar kisi khabar ki photo na mile, to wo khabar post mat karo."
   NEWS_WITHOUT_PHOTO: false,
@@ -177,6 +185,29 @@ const CFG = {
       backup: 'https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi',
     },
     { name: 'खेल', url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtaHBHZ0pKVGlnQVAB?hl=hi&gl=IN&ceid=IN:hi' },
+  ],
+  // The same two pages in English (India edition), used when NEWS_LANG_MODE is 'english': the writer then copies the
+  // names from English headlines and does not translate. Backups: Google News India top stories and sports in English.
+  // Run checkNewsFeeds() to see what each page gives.
+  MAIN_NEWS_FEEDS_EN: [
+    {
+      name: 'Top stories',
+      url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFZxYUdjU0FtVnVHZ0pKVGlnQVAB?hl=en-IN&gl=IN&ceid=IN:en',
+      backup: 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en',
+    },
+    {
+      name: 'Sports',
+      url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtVnVHZ0pKVGlnQVAB?hl=en-IN&gl=IN&ceid=IN:en',
+      backup: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-IN&gl=IN&ceid=IN:en',
+    },
+    // For quotes of actors, scientists and about AI (user, 20 Dec 2026: "kisi neta abhineta khiladi ya kisi known person
+    // ne kuch kaha kisi scientist ne kaha ya AI par quotes sab cover karna hai"; "finance bhi").
+    { name: 'Entertainment', url: 'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en' },
+    { name: 'Science', url: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en' },
+    { name: 'Technology', url: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en' },
+    // Finance: RBI, ministers, CEOs (user, 20 Dec 2026: "finance bhi").
+    { name: 'Business', url: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-IN&gl=IN&ceid=IN:en' },
+    { name: 'AI', url: 'https://news.google.com/rss/search?q=%22artificial+intelligence%22+OR+AI+when:1d&hl=en-IN&gl=IN&ceid=IN:en' },
   ],
   PHOTO_BUDGET_S: 100,
 

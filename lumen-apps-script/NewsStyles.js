@@ -85,40 +85,142 @@ function quoteNorm_(t) {
 
 /**
  * The person's statement {text, by, byEn, source} for a quote card, or null. Nothing is taken from the AI's own wording:
- * the words must stand between quotation marks in a Hindi headline that reports speech, word for word and whole, and the
- * speaker's name must be in that same headline. The AI only points to them (written.quote, quote_by, quote_by_en).
+ * the words must stand between quotation marks in a headline (Hindi or English, the post's language) that reports
+ * speech, word for word and whole, and the speaker's name must be in that same headline. The AI only points to them
+ * (written.quote, quote_by, quote_by_en).
  */
-function verifiedQuote_(written, research) {
+let QUOTE_WHY_ = ''; // why the last verifiedQuote_ found no quote, for the log sheet
+
+function verifiedQuote_(written, research, lang) {
+  const english = lang === 'en';
   const want = quoteNorm_(written && written.quote);
-  const by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
-  if (!want || !by || want.split(' ').length < 4) return null;
-  const names = quoteNorm_(by).split(' ').filter(w => w.length >= 3 && !/^(मंत्री|नेता|अध्यक्ष|सांसद|विधायक|सीएम|पीएम|मुख्यमंत्री|प्रधानमंत्री|राष्ट्रपति|कप्तान|कोच|पूर्व|केंद्रीय)$/.test(w));
-  const span = new RegExp(`[${QUOTE_MARKS}]([^${QUOTE_MARKS}]{12,130})[${QUOTE_MARKS}]`, 'g');
+  let by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
+  QUOTE_WHY_ = '';
+  // The writer leaves quote and speaker empty for abuse, insults and words against a community, and when it can't tell
+  // who spoke: then there is no card (the speaker is never guessed from the headline: "'Worst captain ever':
+  // Rohit Sharma slammed by former selector" names the person spoken about, not the speaker; 20 Dec 2026).
+  if (!want || !by) {
+    QUOTE_WHY_ = want ? 'the writer named no speaker' : 'the writer found no quote it may use';
+    return null;
+  }
+  const TITLES = english
+    ? /^(pm|cm|minister|union|chief|president|prime|leader|mp|mla|captain|coach|former|ex|mr|mrs|ms|dr|shri|smt|ji)$/
+    : /^(मंत्री|नेता|अध्यक्ष|सांसद|विधायक|सीएम|पीएम|मुख्यमंत्री|प्रधानमंत्री|राष्ट्रपति|कप्तान|कोच|पूर्व|केंद्रीय)$/;
+  const names = quoteNorm_(by).split(' ').filter(w => w.length >= 3 && !TITLES.test(w));
+  if (!names.length) {
+    QUOTE_WHY_ = 'speaker name "' + by + '" is only a title';
+    return null;
+  }
+  const SPEECH = english
+    ? /[:,\u2013\u2014]|\s-\s|\b(says?|said|tells?|told|warns?|slams?|hits out|calls?|urges?|claims?|asks?|vows?|accuses?|appeals?|reacts?|responds?|replies|insists?|declares?|assures?|admits?|questions?|dares?|taunts?|on|hails?|praises?|lauds?|reveals?|recalls?|opens up|explains?|thanks?|defends?|blasts?|labels?|believes?|feels?|hopes?|wants?|quips?|jokes?|writes?|posts?|shares?|adds?|notes?|states?|remarks?|predicts?|confirms?|denies?|expresses?)\b/i
+    : /[:,]|बोल|कह|बयान|चेताव|जवाब|दाव|तंज|धमक|वाद|आरोप|अपील/;
+  // Every quoted span of 4+ words in a headline that reports speech and names the speaker. The words always come from
+  // the headline itself: the writer's own copy only picks among them (exact match first), so a quote the writer
+  // copied with a small slip still comes out word for word as the headline has it (20 Dec 2026).
+  const found = [];
+  let spans = 0;
   for (const h of research.headline_sources || []) {
-    if (!/[\u0900-\u097f]/.test(h.title)) continue;
-    let m;
-    span.lastIndex = 0;
-    while ((m = span.exec(h.title))) {
-      const inside = m[1].replace(/\s+/g, ' ').replace(/^[\s,.:;।-]+|[\s,:;-]+$/g, '');
-      if (quoteNorm_(inside) !== want) continue;
-      const rest = h.title.replace(m[0], ' ');
-      if (!/[:,]|बोल|कह|बयान|चेताव|जवाब|दाव|तंज|धमक|वाद|आरोप|अपील/.test(rest)) continue;
+    const title = String(h.title || '');
+    if (english ? /[\u0900-\u097f]/.test(title) || !/[A-Za-z]/.test(title) : !/[\u0900-\u097f]/.test(title)) continue;
+    for (const m of quoteSpans_(title, english)) {
+      const inside = m.text.replace(/\s+/g, ' ').replace(/^[\s,.:;।-]+|[\s,:;-]+$/g, '');
+      if (quoteNorm_(inside).split(' ').length < 4) continue;
+      spans++;
+      const rest = title.replace(m.whole, ' ');
+      if (!SPEECH.test(rest)) continue;
       const restWords = quoteNorm_(rest).split(' ');
       if (!names.some(n => restWords.indexOf(n) >= 0)) continue;
-      return { text: inside, by: by.slice(0, 60), byEn: String(written.quote_by_en || '').trim().slice(0, 60), source: h.source || '' };
+      if (english && spokenAbout_(rest, names)) continue;
+      found.push({ text: inside, source: h.source || '', exact: quoteNorm_(inside) === want });
     }
   }
-  return null;
+  if (!found.length) {
+    QUOTE_WHY_ = spans ? `no headline quote names "${by}" as the speaker` : 'no headline has a quote of 4+ words';
+    return null;
+  }
+  const pickQ = found.find(f => f.exact) || found.find(f => closeQuote_(quoteNorm_(f.text), want));
+  if (!pickQ) {
+    QUOTE_WHY_ = 'the writer\'s quote matches none of the headline quotes';
+    return null;
+  }
+  if (english && INSULT_WORDS.test(pickQ.text)) {
+    QUOTE_WHY_ = 'the quote is an insult';
+    return null;
+  }
+  return { text: pickQ.text, by: by.slice(0, 60), byEn: String(written.quote_by_en || (english ? by : '')).trim().slice(0, 60),
+    source: pickQ.source };
+}
+
+/**
+ * True when the headline names the person as the one spoken about, not the speaker: "Rohit Sharma slammed by former
+ * selector", "Virat Kohli gets blunt advice from Australia great", "Rahul Gandhi attacked by BJP spokesperson".
+ */
+function spokenAbout_(rest, names) {
+  const words = String(rest).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const PASSIVE = /^(by|gets?|got|receives?|received|faces?|faced|slammed|attacked|criticised|criticized|trolled|targeted|blasted|told|asked|warned|advised|mocked|questioned|hit|accused|called|labelled|labeled|branded|urged|praised|hailed|backed|defended|from|after)$/;
+  for (let i = 0; i < words.length; i++) {
+    if (names.indexOf(words[i]) < 0) continue;
+    let j = i + 1;
+    while (j < words.length && names.indexOf(words[j]) >= 0) j++;
+    // the next two words after the name: "slammed by", "gets blunt advice", "attacked by"
+    if (words.slice(j, j + 2).some(w => PASSIVE.test(w)) && !/^(says?|said|reveals?|tells?|on)$/.test(words[j] || '')) return true;
+  }
+  return false;
+}
+
+/** Insults that make a quote card unfit (the writer is told to skip them too). */
+const INSULT_WORDS = /\b(liars?|thie(f|ves)|idiots?|traitors?|shameless|stupid|fools?|morons?|bastards?|scum|anti-nationals?|chors?|jokers?|clowns?|terrorists?|pigs?|dogs?)\b/i;
+
+/** Two quotes that share at least 80% of their words (a small slip in the writer's copy). */
+function closeQuote_(a, b) {
+  const A = a.split(' '), B = b.split(' ');
+  const shared = A.filter(w => B.indexOf(w) >= 0).length;
+  return shared / Math.max(A.length, B.length) >= 0.8;
+}
+
+/**
+ * Quoted spans of a headline: [{text, whole}]. Hindi: between any quotation marks. English: between double marks, or
+ * between single marks that open after a space or the start and close before a space or a punctuation mark, so that
+ * an apostrophe inside a word (won't, India's) does not end the quote.
+ */
+function quoteSpans_(title, english) {
+  const out = [];
+  const add = re => {
+    let m;
+    while ((m = re.exec(title))) out.push({ text: m[m.length - 1], whole: m[0] });
+  };
+  if (!english) {
+    add(new RegExp(`[${QUOTE_MARKS}]([^${QUOTE_MARKS}]{12,130})[${QUOTE_MARKS}]`, 'g'));
+    return out;
+  }
+  add(/["\u201c]([^"\u201c\u201d]{12,130})["\u201d]/g);
+  add(/(?:^|(?<=[\s(:\u2013-]))['\u2018]((?:[^'\u2018\u2019]|['\u2019](?=[A-Za-z])){12,130}?)['\u2019](?=[\s:,.;!?)\u2013-]|$)/g);
+  return out;
+}
+
+/**
+ * True when one of a Google News story's headlines (its own or another outlet's) has a quoted span of 4+ words in the
+ * post's language, so it may become a quote card. No AI call: used to skip the rest before any work (NEWS_QUOTES_ONLY).
+ */
+function storyHasQuote_(c) {
+  const english = typeof newsLangMode_ === 'function' ? newsLangMode_() === 'english' : false;
+  return [c.title].concat((c.news || []).map(n => n.title)).some(t =>
+    quoteSpans_(String(t || ''), english || !/[\u0900-\u097f]/.test(String(t || '')))
+      .some(m => quoteNorm_(m.text).split(' ').length >= 4));
 }
 
 /** A free photo of the speaker from Wikimedia Commons (the full name must be in the file name), or []. */
 function speakerPhoto_(quote, deadline) {
   const name = quote.byEn.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (name.split(' ').length < 2) return [];
+  if (name.split(' ').length < 2) {
+    QUOTE_WHY_ = `speaker "${quote.byEn || quote.by}" has no full English name for the photo search`;
+    return [];
+  }
   try {
     const list = commonsImages_([name], deadline)
       .filter(c => !/stadium|road|airport|nagar|temple|statue|signature|grave|logo|poster|map\b|\.svg|hospital|college|university|station/i.test(c.page));
-    for (const c of list.slice(0, 2)) {
+    if (!list.length) QUOTE_WHY_ = `no Wikimedia Commons photo named "${name}"`;
+    for (const c of list.slice(0, 4)) {
       if (Date.now() > deadline) break;
       const ph = downloadPhoto_(c.url, 600);
       if (!ph) continue;
@@ -127,6 +229,7 @@ function speakerPhoto_(quote, deadline) {
       if (!v.ok || v.logo) continue;
       return [Object.assign(ph, { article: c.page, outlet: 'Wikimedia Commons', credit: c.credit, posX: v.x, posY: v.y, fit: 'cover' })];
     }
+    if (list.length) QUOTE_WHY_ = `no Commons photo of "${name}" passed the photo check`;
   } catch (e) {
     console.warn('Speaker photo: ' + e.message);
   }
@@ -267,4 +370,47 @@ function previewNewsStyles() {
     console.log(`${style}: https://docs.google.com/presentation/d/${out.presId}/edit`);
   });
   console.log('Folder: ' + folder.getUrl());
+}
+
+/**
+ * Run from the editor: finds the next story on the news pages whose headlines quote a named person, writes it like a
+ * real post (research, writing, quote check, speaker photo, Quality Gate) and draws the quote card into the Drive folder
+ * "quote-preview". English, whatever Config.js says. Posts nothing and adds nothing to the log sheet. Logs each story it
+ * tried and why it did or did not become a quote card.
+ */
+function previewQuotePost() {
+  const was = [CFG.NEWS_LANG_MODE, CFG.NEWS_QUOTE_GAP];
+  CFG.NEWS_LANG_MODE = 'english';
+  CFG.NEWS_QUOTE_GAP = 0;
+  try {
+    const t0 = Date.now();
+    const cands = mainNewsPicks_(mainNewsCandidates_(), 30).filter(storyHasQuote_);
+    if (!cands.length) {
+      console.log('No story on the news pages quotes anyone right now. Try again later.');
+      return;
+    }
+    const out = postFolder_('quote-preview');
+    const tried = [];
+    for (const pick of cands) {
+      if (Date.now() - t0 > 220000) break;
+      const res = prepareStory_(pick, { single: true });
+      if (!res.ok || res.style !== 'quote') {
+        tried.push(`${pick.title}: ${res.ok ? 'no quote card (' + res.style + ')' : res.reason}`);
+        continue;
+      }
+      const saved = savePrepared_(res);
+      const drawn = renderPost_(readPost_(saved), out);
+      drawn.images.forEach((b, i) => out.createFile(b.copyBlob().setName(`${res.story.slug}-quote-${i + 1}.png`)));
+      out.createFile(res.story.slug + '-caption.txt', res.story.caption);
+      console.log(`Quote: "${res.story.quote.text}" (${res.story.quote.by}, ${res.story.quote.source})\n` +
+        `Photo: ${(res.story.photo_credits || []).join('; ')}\nSlides: https://docs.google.com/presentation/d/${drawn.presId}/edit\n` +
+        `Folder: ${out.getUrl()}` + (tried.length ? '\nSkipped first:\n' + tried.join('\n') : ''));
+      return;
+    }
+    console.log('No quote card made. Tried:\n' + tried.join('\n'));
+  } finally {
+    CFG.NEWS_LANG_MODE = was[0];
+    CFG.NEWS_QUOTE_GAP = was[1];
+    RENDER_LANG_ = 'hi';
+  }
 }

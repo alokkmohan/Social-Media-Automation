@@ -209,3 +209,42 @@ Keys कभी code में नहीं, सिर्फ़ Script properties
 
 `.clasp.json` GitHub पर नहीं है (उसमें live script का ID है)। नई जगह से काम करना हो तो `.clasp.json.example` को
 `.clasp.json` नाम से copy करके अपना `scriptId` डालें। ध्यान रहे: `clasp push` सीधे live script बदलता है।
+
+## Sirf English news (20 Dec 2026)
+
+Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_LANG_MODE: 'english'` (Config.js):
+
+- **Khabar kahan se:** Google News ke English (India) page: `CFG.MAIN_NEWS_FEEDS_EN` (Top stories, Sports, Entertainment, Science, Technology, Business, AI;
+  backup: Google News India top stories aur sports). Writer naam English headlines se copy karta hai, anuvaad nahi.
+  `checkNewsFeeds()` chala kar dekhein ki har page kya de raha hai.
+- **Har post English mein:** news aur tech dono; slides, caption, labels (Latest, Follow, Swipe for the full story),
+  hashtag `#LatestNews`. Hindi shirshak (head_hi) ab nahi maanga jaata.
+- **Reel/photo/album:** pehle jaisa, khabar ke hisaab se (NewsStyles.js).
+- **Quote card:** sirf Hindi mein tha, isliye English mode mein nahi banta.
+- **Quality Gate, sirf sudhare (QG_FIX_ONLY):** English naam jo Google News headline se 1-2 akshar alag ho, headline ki
+  spelling se badla jaata hai (Netanyhu → Netanyahu), sirf 5+ akshar ke naam (jo headline ke beech capital se likhe hon;
+  aam shabd jaise Shares/Shared kabhi nahi badalte, sirf note); India/Indian, Pakistan/Pakistani jaise
+  roop galti nahi maane jaate. Sanvedansheel khabar mein jhuka sawal ("Is this a conspiracy?") tatasth English sawal se
+  badalta hai. "Bahut angrezi shabd" wali note English post par nahi lagti.
+- **Slides:** English text ki chaudai Noto Sans ke har akshar ki naapi chaudai se (Render.js LATIN_EM); Hindi/Ved slides
+  ka layout nahi badla.
+- **Preview:** `previewEnglishPost()`: agli khabar asli post ki tarah (research, likhna, photo, gate) bana kar slides
+  Drive folder "english-preview" mein; kuch post nahi hota, log sheet mein kuch nahi judta. Har run agli khabar leta hai, aur Config.js kuch bhi kahe, English mein banata hai (test copy mein bhi chalta hai; us copy mein setup() na chalayein, taaki trigger na banein).
+- **Wapas Hindi:** `NEWS_LANG_MODE: 'hindi'` (pehle jaisa) ya `'auto'` (rajya ki bhasha), phir `clasp --user lumen push`.
+
+## Sirf quote image (20 Dec 2026)
+
+Alok: "tum keval quotes post karo, baki sari news ko chhod do, yadi kisi news me kisi ne kuch kaha ho to bas quotes bana ke
+dal do", "tum bas image bana ke auto post". `CFG.NEWS_QUOTES_ONLY: true`, `NEWS_QUOTE_GAP: 0` (Config.js):
+
+- **Kaun si khabar:** saat English page (Top stories, Sports, Entertainment, Science, Technology, Business, AI search) se, sirf wo jiske Google News headline (apni ya doosre outlet ki) mein kisi ke 4+ shabd quotation marks
+  mein hon. Baaki khabrein bina kisi AI kaam ke chhod di jaati hain (storyHasQuote_, NewsStyles.js).
+- **Quote ki jaanch:** writer sirf batata hai ki kaun sa quote aur kisne kaha; quote tabhi banta hai jab wahi shabd,
+  poore aur hu-ba-hu, kisi headline mein quotation marks ke beech hon, aur bolne wale ka naam usi headline mein ho
+  (verifiedQuote_). Ek shabd bhi alag ho to post nahi.
+- **Photo:** bolne wale ki free photo Wikimedia Commons se (file ke naam mein poora naam), AI se jaanchi hui ki photo mein
+  ek hi vyakti mukhya hai; credit caption mein. Photo na mile to post nahi.
+- **Post:** ek image (quote card), reel ya album kabhi nahi. Caption English mein, #LatestNews ke saath.
+- **Preview:** `previewQuotePost()`: agli quote wali khabar se quote card bana kar Drive folder "quote-preview" mein; kuch
+  post nahi hota.
+- **Wapas sab khabrein:** `NEWS_QUOTES_ONLY: false`.

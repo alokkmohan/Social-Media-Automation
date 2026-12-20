@@ -7,6 +7,8 @@ vm.runInContext(fs.readFileSync(path.join(process.argv[2], 'Render.js'), 'utf8')
 const rows = JSON.parse(fs.readFileSync(path.join(__dirname, 'script-widths-measured.json'), 'utf8'));
 const by = {};
 rows.forEach(r => {
+  // English rows are measured as in an English post (Noto Sans letter table); the others as in any post.
+  vm.runInContext(`var RENDER_LANG_ = '${r.sc === 'latn' ? 'en' : 'hi'}';`, ctx);
   const est = vm.runInContext('textEm_', ctx)(r.t, r.w);
   const ratio = est / r.em;
   const k = r.sc;
