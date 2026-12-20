@@ -85,30 +85,69 @@ function quoteNorm_(t) {
 
 /**
  * The person's statement {text, by, byEn, source} for a quote card, or null. Nothing is taken from the AI's own wording:
- * the words must stand between quotation marks in a Hindi headline that reports speech, word for word and whole, and the
- * speaker's name must be in that same headline. The AI only points to them (written.quote, quote_by, quote_by_en).
+ * the words must stand between quotation marks in a headline (Hindi or English, the post's language) that reports
+ * speech, word for word and whole, and the speaker's name must be in that same headline. The AI only points to them
+ * (written.quote, quote_by, quote_by_en).
  */
-function verifiedQuote_(written, research) {
+function verifiedQuote_(written, research, lang) {
+  const english = lang === 'en';
   const want = quoteNorm_(written && written.quote);
   const by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
   if (!want || !by || want.split(' ').length < 4) return null;
-  const names = quoteNorm_(by).split(' ').filter(w => w.length >= 3 && !/^(मंत्री|नेता|अध्यक्ष|सांसद|विधायक|सीएम|पीएम|मुख्यमंत्री|प्रधानमंत्री|राष्ट्रपति|कप्तान|कोच|पूर्व|केंद्रीय)$/.test(w));
-  const span = new RegExp(`[${QUOTE_MARKS}]([^${QUOTE_MARKS}]{12,130})[${QUOTE_MARKS}]`, 'g');
+  const TITLES = english
+    ? /^(pm|cm|minister|union|chief|president|prime|leader|mp|mla|captain|coach|former|ex|mr|mrs|ms|dr|shri|smt|ji)$/
+    : /^(मंत्री|नेता|अध्यक्ष|सांसद|विधायक|सीएम|पीएम|मुख्यमंत्री|प्रधानमंत्री|राष्ट्रपति|कप्तान|कोच|पूर्व|केंद्रीय)$/;
+  const names = quoteNorm_(by).split(' ').filter(w => w.length >= 3 && !TITLES.test(w));
+  if (!names.length) return null;
+  const SPEECH = english
+    ? /[:,]|\b(says?|said|tells?|told|warns?|slams?|hits out|calls?|urges?|claims?|asks?|vows?|accuses?|appeals?|reacts?|responds?|replies|insists?|declares?|assures?|admits?|questions?|dares?|taunts?|on)\b/i
+    : /[:,]|बोल|कह|बयान|चेताव|जवाब|दाव|तंज|धमक|वाद|आरोप|अपील/;
   for (const h of research.headline_sources || []) {
-    if (!/[\u0900-\u097f]/.test(h.title)) continue;
-    let m;
-    span.lastIndex = 0;
-    while ((m = span.exec(h.title))) {
-      const inside = m[1].replace(/\s+/g, ' ').replace(/^[\s,.:;।-]+|[\s,:;-]+$/g, '');
+    const title = String(h.title || '');
+    if (english ? /[\u0900-\u097f]/.test(title) || !/[A-Za-z]/.test(title) : !/[\u0900-\u097f]/.test(title)) continue;
+    for (const m of quoteSpans_(title, english)) {
+      const inside = m.text.replace(/\s+/g, ' ').replace(/^[\s,.:;।-]+|[\s,:;-]+$/g, '');
       if (quoteNorm_(inside) !== want) continue;
-      const rest = h.title.replace(m[0], ' ');
-      if (!/[:,]|बोल|कह|बयान|चेताव|जवाब|दाव|तंज|धमक|वाद|आरोप|अपील/.test(rest)) continue;
+      const rest = title.replace(m.whole, ' ');
+      if (!SPEECH.test(rest)) continue;
       const restWords = quoteNorm_(rest).split(' ');
       if (!names.some(n => restWords.indexOf(n) >= 0)) continue;
-      return { text: inside, by: by.slice(0, 60), byEn: String(written.quote_by_en || '').trim().slice(0, 60), source: h.source || '' };
+      return { text: inside, by: by.slice(0, 60), byEn: String(written.quote_by_en || (english ? by : '')).trim().slice(0, 60),
+        source: h.source || '' };
     }
   }
   return null;
+}
+
+/**
+ * Quoted spans of a headline: [{text, whole}]. Hindi: between any quotation marks. English: between double marks, or
+ * between single marks that open after a space or the start and close before a space or a punctuation mark, so that
+ * an apostrophe inside a word (won't, India's) does not end the quote.
+ */
+function quoteSpans_(title, english) {
+  const out = [];
+  const add = re => {
+    let m;
+    while ((m = re.exec(title))) out.push({ text: m[m.length - 1], whole: m[0] });
+  };
+  if (!english) {
+    add(new RegExp(`[${QUOTE_MARKS}]([^${QUOTE_MARKS}]{12,130})[${QUOTE_MARKS}]`, 'g'));
+    return out;
+  }
+  add(/["\u201c]([^"\u201c\u201d]{12,130})["\u201d]/g);
+  add(/(?:^|(?<=[\s(:\u2013-]))['\u2018]((?:[^'\u2018\u2019]|['\u2019](?=[A-Za-z])){12,130}?)['\u2019](?=[\s:,.;!?)\u2013-]|$)/g);
+  return out;
+}
+
+/**
+ * True when one of a Google News story's headlines (its own or another outlet's) has a quoted span of 4+ words in the
+ * post's language, so it may become a quote card. No AI call: used to skip the rest before any work (NEWS_QUOTES_ONLY).
+ */
+function storyHasQuote_(c) {
+  const english = typeof newsLangMode_ === 'function' ? newsLangMode_() === 'english' : false;
+  return [c.title].concat((c.news || []).map(n => n.title)).some(t =>
+    quoteSpans_(String(t || ''), english || !/[\u0900-\u097f]/.test(String(t || '')))
+      .some(m => quoteNorm_(m.text).split(' ').length >= 4));
 }
 
 /** A free photo of the speaker from Wikimedia Commons (the full name must be in the file name), or []. */
@@ -267,4 +306,46 @@ function previewNewsStyles() {
     console.log(`${style}: https://docs.google.com/presentation/d/${out.presId}/edit`);
   });
   console.log('Folder: ' + folder.getUrl());
+}
+
+/**
+ * Run from the editor: finds the next story on the news pages whose headlines quote a named person, writes it like a
+ * real post (research, writing, quote check, speaker photo, Quality Gate) and draws the quote card into the Drive folder
+ * "quote-preview". English, whatever Config.js says. Posts nothing and adds nothing to the log sheet. Logs each story it
+ * tried and why it did or did not become a quote card.
+ */
+function previewQuotePost() {
+  const was = CFG.NEWS_LANG_MODE;
+  CFG.NEWS_LANG_MODE = 'english';
+  try {
+    const t0 = Date.now();
+    const quoted = c => [c.title].concat((c.news || []).map(n => n.title)).some(t => /["\u201c\u2018']\S[^"\u201d\u2019']{10,}["\u201d\u2019']/.test(t));
+    const cands = mainNewsPicks_(mainNewsCandidates_(), 30).filter(quoted);
+    if (!cands.length) {
+      console.log('No story on the news pages quotes anyone right now. Try again later.');
+      return;
+    }
+    const out = postFolder_('quote-preview');
+    const tried = [];
+    for (const pick of cands) {
+      if (Date.now() - t0 > 220000) break;
+      const res = prepareStory_(pick, { single: true });
+      if (!res.ok || res.style !== 'quote') {
+        tried.push(`${pick.title}: ${res.ok ? 'no quote card (' + res.style + ')' : res.reason}`);
+        continue;
+      }
+      const saved = savePrepared_(res);
+      const drawn = renderPost_(readPost_(saved), out);
+      drawn.images.forEach((b, i) => out.createFile(b.copyBlob().setName(`${res.story.slug}-quote-${i + 1}.png`)));
+      out.createFile(res.story.slug + '-caption.txt', res.story.caption);
+      console.log(`Quote: "${res.story.quote.text}" (${res.story.quote.by}, ${res.story.quote.source})\n` +
+        `Photo: ${(res.story.photo_credits || []).join('; ')}\nSlides: https://docs.google.com/presentation/d/${drawn.presId}/edit\n` +
+        `Folder: ${out.getUrl()}` + (tried.length ? '\nSkipped first:\n' + tried.join('\n') : ''));
+      return;
+    }
+    console.log('No quote card made. Tried:\n' + tried.join('\n'));
+  } finally {
+    CFG.NEWS_LANG_MODE = was;
+    RENDER_LANG_ = 'hi';
+  }
 }

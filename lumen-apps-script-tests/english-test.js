@@ -41,7 +41,7 @@ t('round-up items are left out', () => {
 t('no Hindi headline asked of the writer, names copied from English headlines', () => {
   assert.ok(!ev('needsHeadHi_')('en'));
   const props = ev('storySchema_')(true, 'en').properties;
-  assert.ok(!('head_hi' in props) && !('quote' in props));
+  assert.ok(!('head_hi' in props) && 'quote' in props && 'quote_by_en' in props);
   const g = ev('nameGuide_')({ lang: 'en', headlines: ['Netanyahu says war will go on - Reuters', 'नेतन्याहू का बयान'] });
   assert.ok(/English headlines/.test(g) && /Netanyahu says/.test(g) && !/नेतन्याहू/.test(g), g);
   assert.ok(!/head_hi/.test(ev('langStyleRules_')(true, 'en')));
@@ -119,6 +119,46 @@ t('English caption: no "।" even from an old saved story, and #LatestNews is al
   const ch = ev('buildSingleCaption_')(hi);
   assert.ok(/बंद कीं।/.test(ch) && /#HindiNews$/.test(ch.trim()), ch);
   assert.strictEqual(ev('captionStop_')('Wait...', 'en'), 'Wait...');
+});
+const research = titles => ({ headline_sources: titles.map(t => ({ title: t, source: 'NDTV' })) });
+const vq = (w, titles) => ev('verifiedQuote_')(w, research(titles), 'en');
+t('English quote: exact words in quotation marks, with the speaker named in the same headline', () => {
+  const q = vq({ quote: 'We will not back down from this fight', quote_by: 'Rahul Gandhi', quote_by_en: 'Rahul Gandhi' },
+    ["'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV"]);
+  assert.ok(q && q.text === 'We will not back down from this fight' && q.byEn === 'Rahul Gandhi', JSON.stringify(q));
+  const q2 = vq({ quote: "India won't bow to pressure from anyone", quote_by: 'S Jaishankar', quote_by_en: 'S Jaishankar' },
+    ["\u2018India won\u2019t bow to pressure from anyone\u2019, says Jaishankar - The Hindu"]);
+  assert.ok(q2 && /won.t bow/.test(q2.text), JSON.stringify(q2));
+  const q3 = vq({ quote: 'This is the biggest protest in our history', quote_by: 'Yair Lapid' },
+    ['Yair Lapid says \u201cThis is the biggest protest in our history\u201d - Reuters']);
+  assert.ok(q3 && q3.byEn === 'Yair Lapid', JSON.stringify(q3));
+});
+t('English quote: no card for changed words, an unnamed speaker, or a Hindi headline', () => {
+  assert.strictEqual(vq({ quote: 'We will never back down from the fight', quote_by: 'Rahul Gandhi' },
+    ["'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV"]), null);
+  assert.strictEqual(vq({ quote: 'We will not back down from this fight', quote_by: 'Rahul Gandhi' },
+    ["'We will not back down from this fight': Opposition at Delhi rally - NDTV"]), null);
+  assert.strictEqual(vq({ quote: 'हम इस लड़ाई से पीछे नहीं हटेंगे', quote_by: 'राहुल गांधी' },
+    ["'हम इस लड़ाई से पीछे नहीं हटेंगे': राहुल गांधी - Aaj Tak"]), null);
+  assert.strictEqual(vq({ quote: 'short words', quote_by: 'Rahul Gandhi' }, ["'short words': Rahul Gandhi"]), null);
+});
+t('Hindi quotes still work as before', () => {
+  const q = ev('verifiedQuote_')({ quote: 'हम इस लड़ाई से पीछे नहीं हटेंगे', quote_by: 'राहुल गांधी', quote_by_en: 'Rahul Gandhi' },
+    research(["'हम इस लड़ाई से पीछे नहीं हटेंगे': राहुल गांधी बोले - Aaj Tak"]), 'hi');
+  assert.ok(q && q.byEn === 'Rahul Gandhi', JSON.stringify(q));
+});
+t('every quote becomes a card (no gap), and a quote card is one image, not a reel', () => {
+  assert.strictEqual(ev('CFG.NEWS_QUOTE_GAP'), 0);
+  assert.strictEqual(JSON.stringify(ev('newsPlan_')({ style: 'quote', story: {} })), '["quote"]');
+  assert.ok(ev('quoteLang_')('en') && ev('quoteLang_')('hi') && !ev('quoteLang_')('ta'));
+});
+t('quotes only: on, and only stories whose headlines quote someone are tried (no AI call)', () => {
+  assert.strictEqual(ev('CFG.NEWS_QUOTES_ONLY'), true);
+  const has = ev('storyHasQuote_');
+  assert.ok(has({ title: "'We will not back down from this fight': Rahul Gandhi - NDTV", news: [] }));
+  assert.ok(has({ title: 'Mine blast toll rises to 50 - Reuters', news: [{ title: 'Minister says \u201cWe will find who is responsible\u201d - The Hindu' }] }));
+  assert.ok(!has({ title: "India's 'Mission Shakti' launch - Mint", news: [] }));
+  assert.ok(!has({ title: 'Mine blast toll rises to 50 - Reuters', news: [{ title: "Rescue teams reach India's biggest mine" }] }));
 });
 t('English slide text uses the measured Noto Sans widths', () => {
   ev("RENDER_LANG_ = 'en'");

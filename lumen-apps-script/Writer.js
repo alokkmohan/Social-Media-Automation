@@ -43,7 +43,7 @@ function storySchema_(news, lang) {
   props.event_date = { type: 'STRING' };
   // Quotes only in Hindi (they are checked word for word against Hindi headlines); other languages also give the
   // headline in Hindi (head_hi), so that the names can be checked against the Hindi Google News headlines.
-  const extra = (news && (!lang || lang === 'hi') ? ['quote', 'quote_by', 'quote_by_en'] : [])
+  const extra = (news && quoteLang_(lang) ? ['quote', 'quote_by', 'quote_by_en'] : [])
     .concat(needsHeadHi_(lang) ? ['head_hi'] : []);
   extra.forEach(f => { props[f] = { type: 'STRING' }; });
   const all = ['event_date'].concat(STORY_FIELDS, extra);
@@ -482,6 +482,16 @@ const QUOTE_RULES = `
 - quote: only if one of the Hindi headlines above has a named person's own statement (at least 4 words) inside quotation marks: copy the words between the marks exactly, complete, without the marks. Never translate, shorten or make one up. Empty for anything else: a title or slogan in quotes, an unnamed speaker, an insult, abuse, or words against a religion, caste or community.
 - quote_by: the speaker's name in Hindi as written in that headline (name only). quote_by_en: the same person's full name in English. Both empty when quote is empty.`;
 
+/** The same rules for English posts (user, 20 Dec 2026: quotes should be the biggest part of the channel). */
+const QUOTE_RULES_EN = `
+- quote: only if one of the English headlines above has a named person's own statement (at least 4 words) inside quotation marks: copy the words between the marks exactly, complete, without the marks. Never translate, shorten, fix or make one up. Empty for anything else: a title or slogan in quotes, an unnamed speaker, an insult, abuse, or words against a religion, caste or community.
+- quote_by: the speaker's name as written in that headline (name only, no title like PM or Minister). quote_by_en: the same person's full name in English. Both empty when quote is empty.`;
+
+/** Languages whose posts can be a quote card: Hindi and English (their headlines are checked word for word). */
+function quoteLang_(lang) {
+  return !lang || lang === 'hi' || lang === 'en';
+}
+
 /** The story's Hindi headlines, given to the writer only so that names are copied from them instead of re-spelled. */
 function nameGuide_(research) {
   // English-only mode: the Google News headlines are English, so the names are copied from them.
@@ -522,7 +532,7 @@ Verified facts:
 ${factList_(research)}
 ${nameGuide_(research)}
 ${langStyleRules_(flexible, lang)}
-- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible && lang === 'hi' ? QUOTE_RULES : ''}
+- event_date: the date of the main event this post is about, as YYYY-MM-DD, taken from the facts (empty if the facts give no date). If the facts are about an old event, give that old date; never today's date by default.${flexible && lang === 'hi' ? QUOTE_RULES : flexible && lang === 'en' ? QUOTE_RULES_EN : ''}
 
 A complete example of a good post (a different story):
 ${JSON.stringify(EXAMPLE_POST, null, 1)}`;

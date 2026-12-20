@@ -231,3 +231,20 @@ Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_
 - **Preview:** `previewEnglishPost()`: agli khabar asli post ki tarah (research, likhna, photo, gate) bana kar slides
   Drive folder "english-preview" mein; kuch post nahi hota, log sheet mein kuch nahi judta. Har run agli khabar leta hai, aur Config.js kuch bhi kahe, English mein banata hai (test copy mein bhi chalta hai; us copy mein setup() na chalayein, taaki trigger na banein).
 - **Wapas Hindi:** `NEWS_LANG_MODE: 'hindi'` (pehle jaisa) ya `'auto'` (rajya ki bhasha), phir `clasp --user lumen push`.
+
+## Sirf quote image (20 Dec 2026)
+
+Alok: "tum keval quotes post karo, baki sari news ko chhod do, yadi kisi news me kisi ne kuch kaha ho to bas quotes bana ke
+dal do", "tum bas image bana ke auto post". `CFG.NEWS_QUOTES_ONLY: true`, `NEWS_QUOTE_GAP: 0` (Config.js):
+
+- **Kaun si khabar:** sirf wo jiske Google News headline (apni ya doosre outlet ki) mein kisi ke 4+ shabd quotation marks
+  mein hon. Baaki khabrein bina kisi AI kaam ke chhod di jaati hain (storyHasQuote_, NewsStyles.js).
+- **Quote ki jaanch:** writer sirf batata hai ki kaun sa quote aur kisne kaha; quote tabhi banta hai jab wahi shabd,
+  poore aur hu-ba-hu, kisi headline mein quotation marks ke beech hon, aur bolne wale ka naam usi headline mein ho
+  (verifiedQuote_). Ek shabd bhi alag ho to post nahi.
+- **Photo:** bolne wale ki free photo Wikimedia Commons se (file ke naam mein poora naam), AI se jaanchi hui ki photo mein
+  ek hi vyakti mukhya hai; credit caption mein. Photo na mile to post nahi.
+- **Post:** ek image (quote card), reel ya album kabhi nahi. Caption English mein, #LatestNews ke saath.
+- **Preview:** `previewQuotePost()`: agli quote wali khabar se quote card bana kar Drive folder "quote-preview" mein; kuch
+  post nahi hota.
+- **Wapas sab khabrein:** `NEWS_QUOTES_ONLY: false`.

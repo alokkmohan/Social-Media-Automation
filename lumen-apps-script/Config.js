@@ -76,7 +76,14 @@ const CFG = {
   // Mixed formats (20 Dec 2026, see NewsStyles.js). A story without a photo is not posted. A real
   // statement becomes a "quote" card when there is a photo of the speaker (at least NEWS_QUOTE_GAP other posts between two of them).
   NEWS_STYLE_PATTERN: ['reel', 'photo', 'album', 'photo', 'reel'],
-  NEWS_QUOTE_GAP: 3,
+  // 0: every news item that is a named person's statement, with a free photo of them, becomes a quote card (user, 20 Dec
+  // 2026: "is news channel me sabse jayda quotes cover karo ... photo par ... reel me dalne ki jarurat nahi hai").
+  NEWS_QUOTE_GAP: 0,
+  // Only quote cards (user, 20 Dec 2026: "tum keval quotes post karo, baki sari news ko chhod do, yadi kisi news me kisi
+  // ne kuch kaha ho to bas quotes bana ke dal do"): a story whose headlines quote no named person is skipped before any
+  // AI work, and a story whose quote can't be checked word for word, or has no free photo of the speaker, is not posted.
+  // false = every news story as before (reel, photo or album).
+  NEWS_QUOTES_ONLY: true,
   // Quality Gate (QualityGate.js + QualityGateHook.js), user 20 Dec 2026: "Gate jod do", "han change karo script".
   // Every news post is checked before it is saved and sent: known wrong names/words are fixed on the slides and in the
   // caption; a post whose headline name does not match the Google News headlines, a known wrong fact, a comment used as
