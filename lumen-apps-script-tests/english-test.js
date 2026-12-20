@@ -201,4 +201,16 @@ t('the person the words were said to or about is never the speaker, even when th
   assert.ok(vq("'Only those 20 players will go': Shubman Gill reveals India's World Cup plan - TOI", 'Shubman Gill'));
   assert.ok(vq("'We have to keep fighting always': says PM Narendra Modi - ANI", 'Narendra Modi'));
 });
+t('a card only when the name stands where the speaker stands (laptop review cases)', () => {
+  const vq = (title, by) => ev('verifiedQuote_')({ quote: title.match(/'(.+?)'/)[1], quote_by: by, quote_by_en: by },
+    { headline_sources: [{ title: title, source: 'NDTV' }] }, 'en');
+  assert.strictEqual(vq("'He is finished as a batter': Gavaskar on captain Rohit Sharma - NDTV", 'Rohit Sharma'), null);
+  assert.strictEqual(vq("'He is finished as a batter': Gavaskar criticises Virat Kohli - NDTV", 'Virat Kohli'), null);
+  assert.strictEqual(vq("'You should step down now': Kharge tells PM Narendra Modi - NDTV", 'Narendra Modi'), null);
+  assert.strictEqual(vq("'He is the best in the world': Ponting hails India pacer Jasprit Bumrah - ICC", 'Jasprit Bumrah'), null);
+  assert.ok(vq("'He is the best in the world': Australia great Ricky Ponting hails Jasprit Bumrah - ICC", 'Ricky Ponting'));
+  assert.ok(vq("'We will win the series': India pacer Jasprit Bumrah ahead of Perth Test - ICC", 'Jasprit Bumrah'));
+  assert.ok(vq("Hansi Flick says 'we have to keep fighting always' - Marca", 'Hansi Flick'));
+  assert.ok(vq("\u2018I\u2019m in love with my team\u2019 - Hansi Flick hails Barcelona after Real Sociedad win - Barca Blaugranes".replace(/\u2018|\u2019(?= -)/g, "'"), 'Hansi Flick'));
+});
 console.log(n + ' English tests pass');

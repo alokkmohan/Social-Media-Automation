@@ -130,7 +130,7 @@ function verifiedQuote_(written, research, lang) {
       if (!SPEECH.test(rest)) continue;
       const restWords = quoteNorm_(rest).split(' ');
       if (!names.some(n => restWords.indexOf(n) >= 0)) continue;
-      if (english && spokenAbout_(rest, names)) continue;
+      if (english && (!speakerFirst_(rest, names) || spokenAbout_(rest, names))) continue;
       found.push({ text: inside, source: h.source || '', exact: quoteNorm_(inside) === want });
     }
   }
@@ -170,6 +170,24 @@ function spokenAbout_(rest, names) {
   }
   return false;
 }
+
+/**
+ * True when the speaker's name stands where the speaker stands in an English headline: right after the quote
+ * ("'…': Shubman Gill reveals"), before "says" ("Hansi Flick says '…'"), or after "says" ("'…', says PM Narendra Modi"),
+ * with at most a title or a short description in front ("India pacer Jasprit Bumrah", "Australia great Ricky Ponting").
+ * Any other word in front means the name is the person the words were said to or about: "Gavaskar on captain Rohit
+ * Sharma", "Gavaskar criticises Virat Kohli", "Kharge tells PM Narendra Modi", "Ponting hails India pacer Jasprit
+ * Bumrah" (laptop review, 20 Dec 2026). Fewer cards, but no quote under the wrong name.
+ */
+function speakerFirst_(rest, names) {
+  const words = String(rest).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const at = words.findIndex(w => names.indexOf(w) >= 0);
+  if (at < 0) return false;
+  return words.slice(0, at).every(w => SPEAKER_LEAD.test(w));
+}
+
+/** Words that may stand before the speaker's name: titles, roles, places, parties, companies, and "says". */
+const SPEAKER_LEAD = /^(says|said|exclusive|watch|video|breaking|live|pm|cm|minister|union|chief|deputy|president|vice|prime|leader|mp|mla|captain|skipper|coach|former|ex|mr|mrs|ms|dr|shri|smt|sir|ji|governor|senator|spokesperson|secretary|home|finance|external|affairs|defence|foreign|chairman|chairperson|chair|ceo|cfo|founder|co|boss|manager|head|director|filmmaker|actor|actress|singer|star|superstar|veteran|legend|legendary|great|icon|batter|batsman|bowler|pacer|spinner|opener|keeper|striker|player|scientist|economist|expert|billionaire|tech|india|indian|pakistan|pakistani|australia|australian|england|english|british|uk|us|american|china|chinese|russia|russian|bjp|congress|aap|tmc|sp|bsp|rbi|sebi|nasa|isro|openai|google|microsoft|apple|meta|tesla|nvidia|amazon|anthropic|bollywood|hollywood|the|union|state|national|team|club|real|madrid|barcelona|barca|bayern|united|city)$/;
 
 /** Insults that make a quote card unfit (the writer is told to skip them too). */
 const INSULT_WORDS = /\b(liars?|thie(f|ves)|idiots?|traitors?|shameless|stupid|fools?|morons?|bastards?|scum|anti-nationals?|chors?|jokers?|clowns?|terrorists?|pigs?|dogs?)\b/i;
