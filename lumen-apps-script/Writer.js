@@ -504,6 +504,7 @@ function langStyleRules_(flexible, lang) {
       `- Write EVERY text field (head, head_marked, sub, pill, cards, titles, q, hook, caption fields) in simple everyday ${name}${lang === 'en' ? '' : ' in its own script'}, like a friend explaining; not in Hindi. Keep common tech words and brand names in English script. Numbers as digits. Never exaggerate beyond the facts. No long dashes, no emojis, no links.
 - Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling, as in the headlines above' : `written in ${name} script as people of that state write them`}; never a different person or place.${needsHeadHi_(lang) ? `
 - head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.` : ''}`)
+    .replace('ending with "।".', fullStop_(lang) === '।' ? 'ending with "।".' : 'ending with a full stop ".", never "।".')
     .replace('pill: a 1-2 word topic label, e.g.', `pill: a 1-2 word topic label in ${name}, like these Hindi ones:`)
     .replace('background_title: a short question like "हुआ क्या था?"', `background_title: a short question in ${name} like "What happened?"`)
     .replace('not "क्या यह राजनीतिक उत्पीड़न है?"', 'not "is this political harassment?"');
@@ -584,10 +585,17 @@ const SPELLING = [
   [/सिर्फ(?!़)/g, 'सिर्फ़'], [/तरफ(?!़)/g, 'तरफ़'], [/आवाज(?!़)/g, 'आवाज़'],
 ];
 
+/** The full stop of a language: "।" (Hindi, Marathi, Bangla, Assamese, Odia, Punjabi) or "." (English and the rest). */
+function fullStop_(lang) {
+  return !lang || ['hi', 'mr', 'bn', 'as', 'or', 'pa'].indexOf(lang) >= 0 ? '।' : '.';
+}
+
 function cleanText_(t, lang) {
   let s = String(t == null ? '' : t).replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
   // Hindi nukta spellings only for Hindi (Marathi writes फोन, जास्त without nukta).
   if (!lang || lang === 'hi') SPELLING.forEach(([re, to]) => { s = s.replace(re, to); });
+  // English and the other "." languages: a Hindi "।" the writer copied from the Hindi example becomes "." (20 Dec 2026).
+  if (fullStop_(lang) === '.') s = s.replace(/\s*।\s*/g, '. ').trim();
   return s;
 }
 
@@ -605,7 +613,11 @@ function normaliseStory_(raw) {
   });
   s.lang = lang;
   if (raw.head_hi) s.head_hi = cleanText_(raw.head_hi, 'hi');
-  const endCard = t => (/[।?!]$/.test(t) ? t : t.replace(/\.$/, '') + '।');
+  // Card sentences end with "।" in Hindi and the other languages that use it, with "." in English and the rest.
+  const stop = fullStop_(lang);
+  const endCard = stop === '।'
+    ? t => (/[।?!]$/.test(t) ? t : t.replace(/\.$/, '') + '।')
+    : t => (/[.?!]$/.test(t) ? t : t.replace(/।$/, '') + '.');
   s.background = s.background.map(endCard);
   s.news = s.news.map(endCard);
   s.shock = endCard(s.shock);
@@ -684,7 +696,7 @@ function buildCaption_(s) {
   const swipe = hindi ? swipeLine : '';
   const srcLead = hindi ? ['स्रोत: ', 'जानकारी के स्रोत: ', 'रिपोर्ट्स: '][(h >>> 4) % 3] : L_('sources', s.lang);
   const tags = (s.hashtags || []).map(t => '#' + t);
-  const extraTag = s.kind === 'news' ? '#HindiNews' : '#TechNews';
+  const extraTag = s.kind === 'news' ? '#' + (LANGS[s.lang || 'hi'] || LANGS.hi).tag : '#TechNews';
   if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
   return [
     s.hook,

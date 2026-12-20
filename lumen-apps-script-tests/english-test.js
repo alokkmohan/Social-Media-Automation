@@ -85,6 +85,23 @@ t('English caption labels and hashtag', () => {
   const c = ev('buildSingleCaption_')(s);
   assert.ok(!/[\u0900-\u097f]/.test(c), c); assert.ok(/#LatestNews/.test(c), c);
 });
+t('English cards end with "." and no Hindi "।" is left anywhere', () => {
+  const raw = { lang: 'en', head: 'ISRO launches new satellite', head_marked: '[[ISRO]] launches new satellite', sub: 'A big day।',
+    pill: 'Space', background_title: 'What happened?', background: ['ISRO built it in 3 years।', 'It weighs 2 tonnes'],
+    shock: 'It cost Rs 500 crore', news_title: 'What next?', news: ['Launch is set for Monday.', 'Tests begin today। More soon'],
+    q: 'Would you watch it?', hook: 'ISRO has a new satellite।', caption_context: 'Context।', caption_shock: 'Big detail',
+    caption_question: 'What do you think?', sources: ['The Hindu'], hashtags: ['ISRO'], slug: 'isro', kind: 'news' };
+  const s = ev('normaliseStory_')(raw);
+  assert.strictEqual(JSON.stringify(s.background), JSON.stringify(['ISRO built it in 3 years.', 'It weighs 2 tonnes.']));
+  assert.strictEqual(s.shock, 'It cost Rs 500 crore.');
+  assert.strictEqual(JSON.stringify(s.news), JSON.stringify(['Launch is set for Monday.', 'Tests begin today. More soon.']));
+  const c = ev('buildSingleCaption_')(s) + ev('buildCaption_')(s);
+  assert.ok(!/।/.test(JSON.stringify(s) + c), c);
+  assert.ok(!/HindiNews/.test(c), c);
+  assert.ok(/ending with a full stop/.test(ev('langStyleRules_')(true, 'en')));
+  const hi = ev('normaliseStory_')(Object.assign({}, raw, { lang: 'hi', background: ['यह हुआ'] }));
+  assert.strictEqual(hi.background[0], 'यह हुआ।');
+});
 t('English slide text uses the measured Noto Sans widths', () => {
   ev("RENDER_LANG_ = 'en'");
   const w = ev('textEm_')('What happened?', 800); ev("RENDER_LANG_ = 'hi'");
