@@ -55,7 +55,7 @@ t("India / Indian / India's and Pakistan / Pakistani are not taken as misspellin
 });
 t('fix only: a misspelt English name takes the Google News spelling', () => {
   const s = base(); s.head = 'Netanyhu says the war will go on'; s.hook = s.head; s.news = ['Netanyhu spoke in Jerusalem.'];
-  const r = run(s, { headlines: ['Netanyahu says war will go on - Reuters'], headline_sources: [] }, { title: 'x' });
+  const r = run(s, { headlines: ["Israel's Netanyahu says war will go on - Reuters"], headline_sources: [] }, { title: 'x' });
   assert.ok(r.g.ok); assert.ok(/Netanyhu → Netanyahu/.test(r.f.join(' ')), JSON.stringify(r.f));
   assert.ok(r.s.head.indexOf('Netanyahu') === 0 && r.s.news[0].indexOf('Netanyahu') === 0 && r.s.caption.indexOf('Netanyhu') === -1);
 });
@@ -63,6 +63,11 @@ t('short words are never swapped, only noted', () => {
   const s = base(); s.head = 'Modo plan for Gill'; s.hook = s.head;
   const r = run(s, { headlines: ['Modi plan for Gill - NDTV'], headline_sources: [] }, { title: 'x' });
   assert.ok(r.g.ok); assert.ok(/^Modo/.test(r.s.head));
+});
+t('ordinary words are never swapped, only names (Shares / Shared)', () => {
+  const s = base(); s.head = 'Shares of Tata Motors rise 5%'; s.hook = s.head;
+  const r = run(s, { headlines: ['Shared mobility push lifts Tata Motors - Mint'], headline_sources: [] }, { title: 'x' });
+  assert.ok(/^Shares/.test(r.s.head), r.s.head);
 });
 t('loaded English question in sensitive news becomes a neutral English question', () => {
   const s = base(); s.head = 'Court orders FIR against a leader'; s.hook = s.head; s.q = 'Is this a conspiracy against him?';

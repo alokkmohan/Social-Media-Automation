@@ -222,7 +222,8 @@ Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_
 - **Reel/photo/album:** pehle jaisa, khabar ke hisaab se (NewsStyles.js).
 - **Quote card:** sirf Hindi mein tha, isliye English mode mein nahi banta.
 - **Quality Gate, sirf sudhare (QG_FIX_ONLY):** English naam jo Google News headline se 1-2 akshar alag ho, headline ki
-  spelling se badla jaata hai (Netanyhu → Netanyahu), sirf 5+ akshar ke shabd; India/Indian, Pakistan/Pakistani jaise
+  spelling se badla jaata hai (Netanyhu → Netanyahu), sirf 5+ akshar ke naam (jo headline ke beech capital se likhe hon;
+  aam shabd jaise Shares/Shared kabhi nahi badalte, sirf note); India/Indian, Pakistan/Pakistani jaise
   roop galti nahi maane jaate. Sanvedansheel khabar mein jhuka sawal ("Is this a conspiracy?") tatasth English sawal se
   badalta hai. "Bahut angrezi shabd" wali note English post par nahi lagti.
 - **Slides:** English text ki chaudai Noto Sans ke har akshar ki naapi chaudai se (Render.js LATIN_EM); Hindi/Ved slides

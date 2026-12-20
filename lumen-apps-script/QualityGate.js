@@ -131,14 +131,18 @@ var QG = (function () {
 
   /**
    * English names in `text` (words of 4+ letters that start with a capital) that are not in the source but one or two
-   * letters off a source word with the same first letter: [[word as written, source spelling], ...]. The source
-   * spelling keeps the source's capitals (Netanyhu → Netanyahu).
+   * letters off a source word with the same first letter: [[word as written, source spelling, isName], ...]. The source
+   * spelling keeps the source's capitals (Netanyhu → Netanyahu). isName: the source word is written with a capital in
+   * the middle of a headline, so it is a name and not an ordinary word (Shares / Shared), and may replace the post's word.
    */
   function latinNearMisses(text, sourceText) {
-    var srcWords = {}, out = [], seen = {};
-    (String(sourceText).match(/[A-Za-z][A-Za-z'’-]+/g) || []).forEach(function (w) {
-      var k = w.toLowerCase();
-      if (!srcWords[k] || /^[A-Z]/.test(w)) srcWords[k] = w;
+    var srcWords = {}, names = {}, out = [], seen = {};
+    String(sourceText).split('\n').forEach(function (line) {
+      (line.match(/[A-Za-z][A-Za-z'’-]+/g) || []).forEach(function (w, i) {
+        var k = w.toLowerCase();
+        if (!srcWords[k] || /^[A-Z]/.test(w)) srcWords[k] = w;
+        if (i > 0 && /^[A-Z]/.test(w)) names[k] = 1;
+      });
     });
     var keys = Object.keys(srcWords);
     (String(text).match(/[A-Za-z][A-Za-z'’-]+/g) || []).forEach(function (w) {
@@ -154,7 +158,7 @@ var QG = (function () {
         var d = lev(k, s), lim = k.length >= 7 ? 2 : 1;
         if (d > 0 && d <= lim) {
           var good = srcWords[s];
-          out.push([w, /^[A-Z]/.test(good) ? good : good.charAt(0).toUpperCase() + good.slice(1)]);
+          out.push([w, /^[A-Z]/.test(good) ? good : good.charAt(0).toUpperCase() + good.slice(1), Boolean(names[s])]);
           return;
         }
       }

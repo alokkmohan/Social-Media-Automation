@@ -31,9 +31,10 @@ function qualityGateFix_(story, research) {
   // headlines' spelling everywhere (नेतनयाहू → नेतन्याहू), instead of stopping the post.
   if (CFG.QG_FIX_ONLY) {
     const src = ((research && research.headlines) || []).join('\n');
-    // English names too (Netanyhu → Netanyahu), but only words of 5+ letters, so short words are never swapped.
+    // English names too (Netanyhu → Netanyahu), but only words of 5+ letters whose headline spelling is a name (written
+    // with a capital in the middle of a headline), so ordinary words are never swapped (Shares / Shared): those are noted.
     QG.nearMissPairs(String(story.head || '') + '\n' + String(story.hook || ''), src)
-      .filter(p => /[\u0900-\u097f]/.test(p[0]) || p[0].length >= 5).forEach(([bad, good]) => {
+      .filter(p => /[\u0900-\u097f]/.test(p[0]) || (p[2] === true && p[0].length >= 5)).forEach(([bad, good]) => {
       const re = new RegExp('(^|[^\\u0900-\\u097FA-Za-z])' + bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^\\u0900-\\u097FA-Za-z]|$)', 'g');
       let hit = false;
       QG_TEXT_FIELDS.forEach(f => {
