@@ -116,7 +116,7 @@ function relatedCoverage_(html) {
 function mainNewsPicks_(cands, n) {
   // Left out: horoscopes and "all of today's news" round-ups.
   return cands.filter(c => c.main && c.tier === 'top' &&
-    !/राशिफल|horoscope|rashifal|एक क्लिक में|की (अहम|बड़ी|बडी) ख़?बरें|news (wrap|highlights|headlines|bulletin)|top (news|headlines|stories)|morning (news|brief)|evening (news|brief)|news today/i.test(c.title))
+    !/राशिफल|horoscope|rashifal|एक क्लिक में|की (अहम|बड़ी|बडी) ख़?बरें|news (wrap|highlights|headlines|bulletin)|top (news|headlines|stories)|morning (news|brief)|evening (news|brief)|news today|live (cricket )?scores?|scorecard|live updates|live blog|schedule, results/i.test(c.title))
     .slice(0, n || 3)
     .map(c => Object.assign({}, c, { kind: 'news', query: c.title.replace(/\s+-\s+[^-]+$/, ''), why: 'on ' + c.summary }));
 }

@@ -33,6 +33,8 @@ t('round-up items are left out', () => {
   const picks = ev('mainNewsPicks_')([
     { main: true, tier: 'top', title: 'Top news today: 10 big stories - India Today' },
     { main: true, tier: 'top', title: 'Horoscope Today, December 20 - NDTV' },
+    { main: true, tier: 'top', title: 'Live Cricket Score, Schedule, Latest News, Stats & Videos - Cricbuzz' },
+    { main: true, tier: 'top', title: 'IND vs AUS Live Updates: India need 120 runs - Hindustan Times' },
     { main: true, tier: 'top', title: 'India beat Australia in Brisbane Test - ESPNcricinfo' }], 5);
   assert.strictEqual(JSON.stringify(picks.map(p => p.query)), JSON.stringify(["India beat Australia in Brisbane Test"]));
 });
