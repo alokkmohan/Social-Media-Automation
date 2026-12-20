@@ -104,6 +104,22 @@ t('English cards end with "." and no Hindi "।" is left anywhere', () => {
   const hi = ev('normaliseStory_')(Object.assign({}, raw, { lang: 'hi', background: ['यह हुआ'] }));
   assert.strictEqual(hi.background[0], 'यह हुआ।');
 });
+t('English caption: no "।" even from an old saved story, and #LatestNews is always there', () => {
+  const s = { kind: 'news', lang: 'en', head: 'Tel Aviv protest grows', hook: 'Thousands march in Tel Aviv।',
+    caption_context: 'Protesters gathered on Saturday।', caption_shock: 'It is the biggest yet।', news_title: 'What next?',
+    news: ['Police closed roads।', 'Leaders spoke at the rally।', 'More marches are planned।', 'Talks continue।'],
+    sources: ['The Hindu', 'Reuters'], photo_credits: ['A / Wikimedia Commons'], q: 'What do you think?',
+    hashtags: ['politics', 'Israel', 'protest'], caption_question: 'What do you think?' };
+  [ev('buildSingleCaption_')(s), ev('buildCaption_')(s)].forEach(c => {
+    assert.ok(!/।/.test(c), c);
+    assert.ok(/• Police closed roads\./.test(c) || /Protesters gathered on Saturday\./.test(c), c);
+    assert.ok(/#politics #Israel #protest #LatestNews$/.test(c.trim()), c);
+  });
+  const hi = Object.assign({}, s, { lang: 'hi', news: ['पुलिस ने सड़कें बंद कीं।'] });
+  const ch = ev('buildSingleCaption_')(hi);
+  assert.ok(/बंद कीं।/.test(ch) && /#HindiNews$/.test(ch.trim()), ch);
+  assert.strictEqual(ev('captionStop_')('Wait...', 'en'), 'Wait...');
+});
 t('English slide text uses the measured Noto Sans widths', () => {
   ev("RENDER_LANG_ = 'en'");
   const w = ev('textEm_')('What happened?', 800); ev("RENDER_LANG_ = 'hi'");

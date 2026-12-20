@@ -680,6 +680,20 @@ function checkStory_(s, flexible) {
   return p.concat(layoutProblems_(s));
 }
 
+/**
+ * The caption's hashtags: up to 3 of the writer's, then the page's own tag (#LatestNews for English news, #TechNews),
+ * which is always there (20 Dec 2026: the first English post had none, because the writer gave 3).
+ */
+function captionTags_(tags, extraTag) {
+  const own = tags.filter(t => t.toLowerCase() !== extraTag.toLowerCase()).slice(0, 3);
+  return own.concat([extraTag]);
+}
+
+/** A caption in English (or another "." language) never keeps a Hindi "।" (20 Dec 2026: caption bullets ended in "।"). */
+function captionStop_(caption, lang) {
+  return fullStop_(lang || 'hi') === '.' ? caption.replace(/\.?[ \t]*।/g, '.') : caption;
+}
+
 function buildCaption_(s) {
   let h = 0;
   const seed = String(s.slug || s.head || '');
@@ -697,8 +711,8 @@ function buildCaption_(s) {
   const srcLead = hindi ? ['स्रोत: ', 'जानकारी के स्रोत: ', 'रिपोर्ट्स: '][(h >>> 4) % 3] : L_('sources', s.lang);
   const tags = (s.hashtags || []).map(t => '#' + t);
   const extraTag = s.kind === 'news' ? '#' + (LANGS[s.lang || 'hi'] || LANGS.hi).tag : '#TechNews';
-  if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
-  return [
+  const allTags = captionTags_(tags, extraTag);
+  return captionStop_([
     s.hook,
     s.caption_context,
     shockLead + s.caption_shock,
@@ -706,8 +720,8 @@ function buildCaption_(s) {
     (s.sources || []).length ? srcLead + s.sources.join(', ') : '',
     (s.photo_credits || []).length ? L_('photo', s.lang || 'hi') + s.photo_credits.join('; ') : '',
     s.q,
-    tags.slice(0, 4).join(' '),
-  ].filter(Boolean).join('\n\n');
+    allTags.join(' '),
+  ].filter(Boolean).join('\n\n'), s.lang);
 }
 
 /** Caption of a one-image post (hourly news): the image has only the headline, so the caption tells the story. */
@@ -715,11 +729,11 @@ function buildSingleCaption_(s) {
   const lang = s.lang || 'hi';
   const tags = (s.hashtags || []).map(t => '#' + t);
   const extraTag = s.kind === 'news' ? '#' + (LANGS[lang] || LANGS.hi).tag : '#TechNews';
-  if (tags.length < 3 && tags.indexOf(extraTag) < 0) tags.push(extraTag);
+  const allTags = captionTags_(tags, extraTag);
   const answer = (s.news || []).length
     ? String(s.news_title || s.caption_question || '').replace(/[?।\s]*$/, '?') + '\n' + s.news.map(t => '• ' + t).join('\n')
     : '';
-  return [
+  return captionStop_([
     s.hook,
     s.caption_context,
     s.caption_shock,
@@ -727,8 +741,8 @@ function buildSingleCaption_(s) {
     (s.sources || []).length ? L_('sources', lang) + s.sources.join(', ') : '',
     (s.photo_credits || []).length ? L_('photo', lang) + s.photo_credits.join('; ') : '',
     s.q,
-    tags.slice(0, 4).join(' '),
-  ].filter(Boolean).join('\n\n');
+    allTags.join(' '),
+  ].filter(Boolean).join('\n\n'), lang);
 }
 
 /** The caption a saved post gets (one-image posts and carousels differ). */
