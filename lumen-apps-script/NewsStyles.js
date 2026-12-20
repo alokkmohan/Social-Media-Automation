@@ -315,12 +315,12 @@ function previewNewsStyles() {
  * tried and why it did or did not become a quote card.
  */
 function previewQuotePost() {
-  const was = CFG.NEWS_LANG_MODE;
+  const was = [CFG.NEWS_LANG_MODE, CFG.NEWS_QUOTE_GAP];
   CFG.NEWS_LANG_MODE = 'english';
+  CFG.NEWS_QUOTE_GAP = 0;
   try {
     const t0 = Date.now();
-    const quoted = c => [c.title].concat((c.news || []).map(n => n.title)).some(t => /["\u201c\u2018']\S[^"\u201d\u2019']{10,}["\u201d\u2019']/.test(t));
-    const cands = mainNewsPicks_(mainNewsCandidates_(), 30).filter(quoted);
+    const cands = mainNewsPicks_(mainNewsCandidates_(), 30).filter(storyHasQuote_);
     if (!cands.length) {
       console.log('No story on the news pages quotes anyone right now. Try again later.');
       return;
@@ -345,7 +345,8 @@ function previewQuotePost() {
     }
     console.log('No quote card made. Tried:\n' + tried.join('\n'));
   } finally {
-    CFG.NEWS_LANG_MODE = was;
+    CFG.NEWS_LANG_MODE = was[0];
+    CFG.NEWS_QUOTE_GAP = was[1];
     RENDER_LANG_ = 'hi';
   }
 }
