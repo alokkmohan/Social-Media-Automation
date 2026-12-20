@@ -180,11 +180,21 @@ function spokenAbout_(rest, names) {
  * Bumrah" (laptop review, 20 Dec 2026). Fewer cards, but no quote under the wrong name.
  */
 function speakerFirst_(rest, names) {
-  const words = String(rest).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const words = String(rest).replace(/\s+-\s+[^-]+$/, ' ').toLowerCase().replace(/[\u2018\u2019]/g, "'")
+    .replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
   const at = words.findIndex(w => names.indexOf(w) >= 0);
   if (at < 0) return false;
-  return words.slice(0, at).every(w => SPEAKER_LEAD.test(w));
+  if (!words.slice(0, at).every(w => SPEAKER_LEAD.test(w))) return false;
+  // After the name: the end of the headline or a word of speaking ("says", "reveals", "on", "at Delhi rally"). Anything
+  // else means the name is spoken about: "Rahul Gandhi under fire from BJP", "Rohit Sharma dropped as captain",
+  // "Virat Kohli's critic speaks out" (laptop review of 412e14d, 20 Dec 2026).
+  let j = at;
+  while (j < words.length && names.indexOf(words[j]) >= 0) j++;
+  return j >= words.length || SPEAKER_NEXT.test(words[j]);
 }
+
+/** Words that may follow the speaker's name: speaking, and where or when they spoke. */
+const SPEAKER_NEXT = /^(says?|said|tells?|told|reveals?|recalls?|hails?|praises?|lauds?|warns?|urges?|slams?|hits|calls?|asks?|vows?|claims?|accuses?|appeals?|reacts?|responds?|replies|replied|insists?|declares?|assures?|admits?|questions?|dares?|taunts?|explains?|thanks?|defends?|blasts?|labels?|believes?|feels?|hopes?|wants?|quips?|jokes?|writes?|wrote|posts?|shares?|adds?|notes?|states?|remarks?|predicts?|confirms?|denies?|expresses?|speaks?|spoke|opens?|breaks|addresses?|announces?|promises?|pledges?|stresses?|underlines?|clarifies?|sets|issues?|on|at|in|during|ahead|while|amid|before)$/;
 
 /** Words that may stand before the speaker's name: titles, roles, places, parties, companies, and "says". */
 const SPEAKER_LEAD = /^(says|said|exclusive|watch|video|breaking|live|pm|cm|minister|union|chief|deputy|president|vice|prime|leader|mp|mla|captain|skipper|coach|former|ex|mr|mrs|ms|dr|shri|smt|sir|ji|governor|senator|spokesperson|secretary|home|finance|external|affairs|defence|foreign|chairman|chairperson|chair|ceo|cfo|founder|co|boss|manager|head|director|filmmaker|actor|actress|singer|star|superstar|veteran|legend|legendary|great|icon|batter|batsman|bowler|pacer|spinner|opener|keeper|striker|player|scientist|economist|expert|billionaire|tech|india|indian|pakistan|pakistani|australia|australian|england|english|british|uk|us|american|china|chinese|russia|russian|bjp|congress|aap|tmc|sp|bsp|rbi|sebi|nasa|isro|openai|google|microsoft|apple|meta|tesla|nvidia|amazon|anthropic|bollywood|hollywood|the|union|state|national|team|club|real|madrid|barcelona|barca|bayern|united|city)$/;

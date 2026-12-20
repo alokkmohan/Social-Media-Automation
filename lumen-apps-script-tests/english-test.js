@@ -213,4 +213,17 @@ t('a card only when the name stands where the speaker stands (laptop review case
   assert.ok(vq("Hansi Flick says 'we have to keep fighting always' - Marca", 'Hansi Flick'));
   assert.ok(vq("\u2018I\u2019m in love with my team\u2019 - Hansi Flick hails Barcelona after Real Sociedad win - Barca Blaugranes".replace(/\u2018|\u2019(?= -)/g, "'"), 'Hansi Flick'));
 });
+t('after the name: only the end of the headline or a word of speaking (laptop review of 412e14d)', () => {
+  const vq = (title, by) => ev('verifiedQuote_')({ quote: title.match(/'(.+?)'(?!s)/)[1], quote_by: by, quote_by_en: by },
+    { headline_sources: [{ title: title, source: 'NDTV' }] }, 'en');
+  assert.strictEqual(vq("'He must quit now': Rahul Gandhi under fire from BJP - NDTV", 'Rahul Gandhi'), null);
+  assert.strictEqual(vq("'He must quit now': Rohit Sharma dropped as captain - NDTV", 'Rohit Sharma'), null);
+  assert.strictEqual(vq("'He is finished as a batter': Virat Kohli's critic speaks out - NDTV", 'Virat Kohli'), null);
+  assert.strictEqual(vq("Gavaskar says 'he is finished as a batter' about Virat Kohli - NDTV", 'Virat Kohli'), null);
+  assert.strictEqual(vq("Virat Kohli told 'you should retire right now' by Gavaskar - NDTV", 'Virat Kohli'), null);
+  assert.ok(vq("PM Narendra Modi says 'India will never bow down' - ANI", 'Narendra Modi'));
+  assert.ok(vq("'We will win the series': India captain Shubman Gill - TOI", 'Shubman Gill'));
+  assert.ok(vq("'AI will change every job': Google CEO Sundar Pichai on future - Mint", 'Sundar Pichai'));
+  assert.ok(vq("'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", 'Rahul Gandhi'));
+});
 console.log(n + ' English tests pass');
