@@ -9,15 +9,21 @@ vm.createContext(ctx);
 ['Config.js', 'NewsLang.js', 'Writer.js', 'Render.js', 'NewsStyles.js', 'QualityGate.js', 'QualityGateHook.js', 'News.js', 'Main.js'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
 vm.runInContext(`
-  var __written = null, __photoCalls = 0;
+  var __written = null, __photoCalls = 0, __calls = [];
+  askJson_ = function (prompt, schema, label) {
+    __calls.push(label);
+    if (label !== 'quote') throw new Error('unexpected AI call ' + label);
+    return { quote: __written.quote, quote_by: __written.quote_by, quote_by_en: __written.quote_by_en };
+  };
   logRows_ = function () { return []; }; unique_ = function (a) { return Array.from(new Set(a)); };
   nowIst_ = function () { return '202612200930'; }; prop_ = function (k, d) { return d; }; props_ = function () { return { setProperties() {}, setProperty() {} }; };
   newsStyleDone_ = function () {}; photoArticles_ = function () { return []; };
   researchStory_ = function (pick) {
+    __calls.push('research');
     return { summary: 'x', verified: [{ n: 1, text: 'fact' }], date: '2026-12-20',
       headline_sources: [{ title: pick.title, source: 'NDTV' }].concat(pick.news || []), headlines: [pick.title].concat((pick.news || []).map(n => n.title)) };
   };
-  writeStory_ = function () { return JSON.parse(JSON.stringify(__written)); };
+  writeStory_ = function () { __calls.push('write'); return JSON.parse(JSON.stringify(__written)); };
   speakerPhoto_ = function (q) { __photoCalls++; return q.byEn ? [{ fileId: 'f', credit: 'A B / Wikimedia Commons / CC BY-SA 4.0', fit: 'cover', w: 600, h: 800 }] : []; };
   findPhotos_ = function () { throw new Error('quotes only must not look for news photos'); };
   var __problems = []; fixStory_ = function (s, p) { __problems = p; return s; };
@@ -29,7 +35,7 @@ const story = extra => Object.assign({ slug: 'x', pill: 'Politics', head: 'Rahul
   news: ['More rallies are planned.'], q: 'What do you think?', hook: 'Rahul Gandhi spoke in Delhi.', caption_context: 'He spoke on Saturday.',
   caption_shock: 'Thousands came.', caption_question: 'What do you think?', sources: ['NDTV', 'The Hindu'], hashtags: ['Politics'], event_date: '2026-12-20',
   quote: '', quote_by: '', quote_by_en: '' }, extra);
-const prep = (pick, written) => { ev('__written = ' + JSON.stringify(written)); return ev('prepareStory_')(pick, { single: true }); };
+const prep = (pick, written) => { ev('__written = ' + JSON.stringify(written) + '; __calls = []'); return ev('prepareStory_')(pick, { single: true }); };
 
 t('a story with a checked quote and a speaker photo becomes a quote card image', () => {
   const r = prep({ title: "'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] },
@@ -73,5 +79,32 @@ t('no free photo of the speaker: not posted', () => {
 t('a quote card is published as one image, never a reel', () => {
   const src = fs.readFileSync(path.join(dir, 'Main.js'), 'utf8');
   assert.ok(/\(post\.style \|\| 'reel'\) === 'reel'/.test(src));
+});
+t('quotes first: a story with no usable quote costs one short AI call, no research and no writing', () => {
+  ev('speakerPhoto_ = function (q) { return q.byEn ? [{ fileId: "f", credit: "A B / Wikimedia Commons / CC BY-SA 4.0", fit: "cover", w: 600, h: 800 }] : []; }');
+  const r = prep({ title: 'Mine blast toll rises to 50 - Reuters', main: true, kind: 'news', tier: 'top', news: [] }, story({}));
+  assert.ok(!r.ok); assert.deepStrictEqual(Array.from(ev('__calls')), ['quote']);
+  ev('speakerPhoto_ = function () { return []; }');
+  const r2 = prep({ title: "'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] },
+    story({ quote: 'We will not back down from this fight', quote_by: 'Rahul Gandhi', quote_by_en: 'Rahul Gandhi' }));
+  assert.ok(!r2.ok && /quotes only/.test(r2.reason)); assert.deepStrictEqual(Array.from(ev('__calls')), ['quote'], 'no photo: no research or writing');
+});
+t('quotes first: the card keeps the quote and photo found before writing, even if the writer leaves its quote empty', () => {
+  ev('speakerPhoto_ = function (q) { return [{ fileId: "f", credit: "A B / Wikimedia Commons / CC BY-SA 4.0", fit: "cover", w: 600, h: 800 }]; }');
+  ev('askJson_ = function (p, s, label) { __calls.push(label); return { quote: "We will not back down from this fight", quote_by: "Rahul Gandhi", quote_by_en: "Rahul Gandhi" }; }');
+  const r = prep({ title: "'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV", main: true, kind: 'news', tier: 'top', news: [] }, story({}));
+  assert.ok(r.ok, r.reason); assert.strictEqual(r.story.quote.text, 'We will not back down from this fight');
+  assert.deepStrictEqual(Array.from(ev('__calls')).slice(0, 3), ['quote', 'research', 'write']);
+});
+t('a speaker photo may show sponsor logos behind the person, but not be a logo, text or a blurry or unrelated picture', () => {
+  const ok = parts => ev('speakerPhotoOk_')({ ok: false, logo: false, parts: Object.assign({ relevant: true, outlet_branding: false, mostly_text: false, quality_ok: true, is_photo: true, is_logo: false }, parts) });
+  assert.ok(ok({ outlet_branding: true }), 'press-room backdrop is fine');
+  assert.ok(!ok({ is_logo: true })); assert.ok(!ok({ mostly_text: true })); assert.ok(!ok({ quality_ok: false }));
+  assert.ok(!ok({ relevant: false })); assert.ok(!ok({ is_photo: false }));
+});
+t('the quote check asks who said the words, never who they were about', () => {
+  const src = fs.readFileSync(path.join(dir, 'NewsStyles.js'), 'utf8');
+  assert.ok(/never the person they were said about or to/.test(src));
+  assert.ok(!/gemini-2\.0-flash'/.test(fs.readFileSync(path.join(dir, 'Gemini.js'), 'utf8')), 'retired Gemini model removed');
 });
 console.log(n + ' quotes-only tests pass');

@@ -189,4 +189,16 @@ t('English slide text uses the measured Noto Sans widths', () => {
   const old = ev('textEm_')('What happened?', 800);
   assert.ok(w > old, w + ' ' + old);
 });
+t('the person the words were said to or about is never the speaker, even when the AI names them', () => {
+  const vq = (title, by) => ev('verifiedQuote_')({ quote: title.match(/'(.+?)'/)[1], quote_by: by, quote_by_en: by },
+    { headline_sources: [{ title: title, source: 'NDTV' }] }, 'en');
+  assert.strictEqual(vq("'He is finished as a batter': Gavaskar on Virat Kohli - NDTV", 'Virat Kohli'), null);
+  assert.strictEqual(vq("'You should step down now': Kharge tells Narendra Modi - NDTV", 'Narendra Modi'), null);
+  assert.ok(vq("'He is finished as a batter': Sunil Gavaskar on Virat Kohli - NDTV", 'Sunil Gavaskar'));
+  assert.ok(vq("'You should step down now': Mallikarjun Kharge tells Narendra Modi - NDTV", 'Mallikarjun Kharge'));
+  assert.ok(vq("'He is the best in the world': Ricky Ponting hails Jasprit Bumrah - ICC", 'Ricky Ponting'));
+  assert.strictEqual(vq("'He is the best in the world': Ricky Ponting hails Jasprit Bumrah - ICC", 'Jasprit Bumrah'), null);
+  assert.ok(vq("'Only those 20 players will go': Shubman Gill reveals India's World Cup plan - TOI", 'Shubman Gill'));
+  assert.ok(vq("'We have to keep fighting always': says PM Narendra Modi - ANI", 'Narendra Modi'));
+});
 console.log(n + ' English tests pass');

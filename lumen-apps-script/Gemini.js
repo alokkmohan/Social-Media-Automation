@@ -52,7 +52,8 @@ function testAi_() {
 
 function geminiCandidates_(forGrounding) {
   const chosen = prop_('GEMINI_MODEL', '');
-  const freeModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  // gemini-2.0-flash is retired (HTTP 404 "no longer available", 20 Dec 2026).
+  const freeModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   if (chosen) return unique_([chosen].concat(freeModels));
   if (forGrounding) {
     // Gemini 3+ models return HTTP 429 for google_search grounding on the Free Tier.

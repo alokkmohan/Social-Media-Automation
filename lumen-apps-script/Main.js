@@ -384,6 +384,13 @@ function runPipeline_(enforceGap, hourly) {
 function prepareStory_(pick, opts) {
   const single = Boolean(opts && opts.single);
   const strictVerify = prop_('STRICT_VERIFY', 'false').toLowerCase() === 'true';
+  // Quotes only, English: the quote, its speaker and the speaker's photo come first, from the headlines alone, so a story
+  // that can't become a quote card costs one short AI call, not the research and the whole post (quoteFirst_).
+  let early = null;
+  if (single && CFG.HOURLY_AS_REEL && CFG.NEWS_QUOTES_ONLY && newsLangMode_() === 'english' && quoteTurn_()) {
+    early = quoteFirst_(pick);
+    if (!early) return { ok: false, reason: 'quotes only: ' + (QUOTE_WHY_ || 'no quote with a free photo of the speaker') };
+  }
   const research = researchStory_(pick);
   if (research.rejected) return { ok: false, reason: 'research says: ' + research.rejected };
   if (strictVerify) {
@@ -444,9 +451,10 @@ function prepareStory_(pick, opts) {
   let style = flexible ? (styleInfo ? styleInfo.style : plannedNewsStyle_()) : '';
   let photos = [];
   // Quote cards (Hindi and English): a person's own words on their photo, an image post (NewsStyles.js).
-  let quote = flexible && quoteLang_(lang) && quoteTurn_() ? verifiedQuote_(written, research, lang) : null;
+  let quote = early ? early.quote
+    : flexible && quoteLang_(lang) && quoteTurn_() ? verifiedQuote_(written, research, lang) : null;
   if (quote) {
-    photos = speakerPhoto_(quote, Date.now() + 25000);
+    photos = early ? early.photos : speakerPhoto_(quote, Date.now() + 25000);
     if (photos.length) {
       style = 'quote';
       story.quote = quote;

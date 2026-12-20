@@ -336,6 +336,10 @@ Answer about the photo:
     ok: (story.kind !== 'news' || (asBool(v.is_photo) && !asBool(v.is_logo))) &&
       asBool(v.relevant) && !asBool(v.outlet_branding) && !asBool(v.mostly_text) && asBool(v.quality_ok),
     logo: asBool(v.is_logo),
+    parts: {
+      relevant: asBool(v.relevant), outlet_branding: asBool(v.outlet_branding), mostly_text: asBool(v.mostly_text),
+      quality_ok: asBool(v.quality_ok), is_photo: asBool(v.is_photo), is_logo: asBool(v.is_logo),
+    },
     x: clamp(v.subject_x),
     y: clamp(v.subject_y),
     note: v.note || '',

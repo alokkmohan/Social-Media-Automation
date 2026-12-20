@@ -153,13 +153,16 @@ function verifiedQuote_(written, research, lang) {
 
 /**
  * True when the headline names the person as the one spoken about, not the speaker: "Rohit Sharma slammed by former
- * selector", "Virat Kohli gets blunt advice from Australia great", "Rahul Gandhi attacked by BJP spokesperson".
+ * selector", "Virat Kohli gets blunt advice from Australia great", "Rahul Gandhi attacked by BJP spokesperson", and the
+ * person the words were said to or about: "Gavaskar on Virat Kohli", "Kharge tells Narendra Modi" (20 Dec 2026).
  */
 function spokenAbout_(rest, names) {
   const words = String(rest).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
   const PASSIVE = /^(by|gets?|got|receives?|received|faces?|faced|slammed|attacked|criticised|criticized|trolled|targeted|blasted|told|asked|warned|advised|mocked|questioned|hit|accused|called|labelled|labeled|branded|urged|praised|hailed|backed|defended|from|after)$/;
+  const TARGET = /^(on|to|about|against|over|tells?|told|slams?|hails?|praises?|lauds?|thanks?|urges?|asks?|warns?|accuses?|attacks?|blasts?|backs?|defends?|dares?|taunts?|questions?|labels?|calls?|mocks?|advises?|congratulates?|reminds?)$/;
   for (let i = 0; i < words.length; i++) {
     if (names.indexOf(words[i]) < 0) continue;
+    if (i > 0 && names.indexOf(words[i - 1]) < 0 && TARGET.test(words[i - 1])) return true;
     let j = i + 1;
     while (j < words.length && names.indexOf(words[j]) >= 0) j++;
     // the next two words after the name: "slammed by", "gets blunt advice", "attacked by"
@@ -209,13 +212,51 @@ function storyHasQuote_(c) {
       .some(m => quoteNorm_(m.text).split(' ').length >= 4));
 }
 
-/** A free photo of the speaker from Wikimedia Commons (the full name must be in the file name), or []. */
+/**
+ * Quotes only, English (CFG.NEWS_QUOTES_ONLY): the quote and its speaker from the story's headlines alone, with one small
+ * AI call, before any research or writing. A story without a usable quote, or without a free photo of the speaker,
+ * then costs one short call instead of the research, the whole post and its fix (20 Dec 2026: the free Groq allowance
+ * of 200,000 tokens a day ran out by 9:47 AM, while no post went out). Returns {quote, photos} or null (QUOTE_WHY_).
+ */
+function quoteFirst_(pick) {
+  QUOTE_WHY_ = '';
+  const sources = [{ title: String(pick.title || '').replace(/\s+-\s+[^-]+$/, ''), source: pick.source || '' }]
+    .concat((pick.news || []).map(n => ({ title: n.title, source: n.source || '' }))).filter(h => h.title).slice(0, 7);
+  const prompt = `English news headlines about one story:
+${sources.map((h, i) => `${i + 1}. ${h.title}`).join('\n')}
+
+Find a statement in quotation marks in these headlines and who said it.${QUOTE_RULES_EN}
+- The speaker is the person who said the words, never the person they were said about or to ("'He must go': X on Y" and "'You failed': Y slammed by X" were said by X).`;
+  const schema = {
+    type: 'OBJECT',
+    properties: { quote: { type: 'STRING' }, quote_by: { type: 'STRING' }, quote_by_en: { type: 'STRING' } },
+    required: ['quote', 'quote_by', 'quote_by_en'],
+  };
+  let found;
+  try {
+    found = askJson_(prompt, schema, 'quote');
+  } catch (e) {
+    QUOTE_WHY_ = 'the quote check failed: ' + String(e.message).slice(0, 200);
+    return null;
+  }
+  const quote = verifiedQuote_(found, { headline_sources: sources }, 'en');
+  if (!quote) return null;
+  const photos = speakerPhoto_(quote, Date.now() + 25000);
+  return photos.length ? { quote: quote, photos: photos } : null;
+}
+
+/**
+ * A free photo of the speaker from Wikimedia Commons (the full name must be in the file name), or []. A sponsor wall or
+ * press-room backdrop behind the speaker is fine here (Commons files carry no agency watermark); the photo must still be
+ * a real, clear photograph of that one person. The check's note for every refused photo goes to the log (QUOTE_WHY_).
+ */
 function speakerPhoto_(quote, deadline) {
   const name = quote.byEn.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (name.split(' ').length < 2) {
     QUOTE_WHY_ = `speaker "${quote.byEn || quote.by}" has no full English name for the photo search`;
     return [];
   }
+  const refused = [];
   try {
     const list = commonsImages_([name], deadline)
       .filter(c => !/stadium|road|airport|nagar|temple|statue|signature|grave|logo|poster|map\b|\.svg|hospital|college|university|station/i.test(c.page));
@@ -223,17 +264,33 @@ function speakerPhoto_(quote, deadline) {
     for (const c of list.slice(0, 4)) {
       if (Date.now() > deadline) break;
       const ph = downloadPhoto_(c.url, 600);
-      if (!ph) continue;
+      if (!ph) {
+        refused.push(`${c.page}: could not download`);
+        continue;
+      }
       const v = checkPhoto_(ph.blob, { head: `A statement by ${name}`, kind: 'news' },
-        { summary: `The photo must be a real photograph in which one person, ${name}, is clearly the main subject (portrait or speaking). A group, a building or an object is not relevant.` });
-      if (!v.ok || v.logo) continue;
+        { summary: `The photo must be a real photograph in which one person, ${name}, is clearly the main subject (portrait or speaking). A group, a building or an object is not relevant. Logos of sponsors or of the event on a wall behind the person are fine.` });
+      if (!speakerPhotoOk_(v)) {
+        refused.push(`${c.page}: ${v.note || 'refused'}`);
+        continue;
+      }
       return [Object.assign(ph, { article: c.page, outlet: 'Wikimedia Commons', credit: c.credit, posX: v.x, posY: v.y, fit: 'cover' })];
     }
-    if (list.length) QUOTE_WHY_ = `no Commons photo of "${name}" passed the photo check`;
+    if (list.length) {
+      QUOTE_WHY_ = `no Commons photo of "${name}" passed the photo check` + (refused.length ? ` (${refused.join('; ').slice(0, 400)})` : '');
+    }
   } catch (e) {
+    QUOTE_WHY_ = `the photo search for "${name}" failed: ${String(e.message).slice(0, 200)}`;
     console.warn('Speaker photo: ' + e.message);
   }
   return [];
+}
+
+/** A speaker photo passes when it is a real, clear, relevant photograph and not a logo or a text block (branding allowed). */
+function speakerPhotoOk_(v) {
+  const p = v.parts || {};
+  if (!v.parts) return v.ok && !v.logo;
+  return p.is_photo && !p.is_logo && p.relevant && p.quality_ok && !p.mostly_text;
 }
 
 // ---------- slides ----------
