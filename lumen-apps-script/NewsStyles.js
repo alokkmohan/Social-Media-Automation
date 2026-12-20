@@ -96,11 +96,11 @@ function verifiedQuote_(written, research, lang) {
   const want = quoteNorm_(written && written.quote);
   let by = String((written && written.quote_by) || '').replace(/\s+/g, ' ').trim();
   QUOTE_WHY_ = '';
-  // English: when the writer named nobody, the speaker is read from the headline itself ("'...': Shubman Gill reveals",
-  // "Hansi Flick says '...'"), and must still pass the same checks and have a Commons photo under that name.
-  if (!by && english) by = headlineSpeaker_(research);
-  if (!by) {
-    QUOTE_WHY_ = 'the writer named no speaker';
+  // The writer leaves quote and speaker empty for abuse, insults and words against a community, and when it can't tell
+  // who spoke: then there is no card (the speaker is never guessed from the headline: "'Worst captain ever':
+  // Rohit Sharma slammed by former selector" names the person spoken about, not the speaker; 20 Dec 2026).
+  if (!want || !by) {
+    QUOTE_WHY_ = want ? 'the writer named no speaker' : 'the writer found no quote it may use';
     return null;
   }
   const TITLES = english
@@ -130,6 +130,7 @@ function verifiedQuote_(written, research, lang) {
       if (!SPEECH.test(rest)) continue;
       const restWords = quoteNorm_(rest).split(' ');
       if (!names.some(n => restWords.indexOf(n) >= 0)) continue;
+      if (english && spokenAbout_(rest, names)) continue;
       found.push({ text: inside, source: h.source || '', exact: quoteNorm_(inside) === want });
     }
   }
@@ -137,38 +138,38 @@ function verifiedQuote_(written, research, lang) {
     QUOTE_WHY_ = spans ? `no headline quote names "${by}" as the speaker` : 'no headline has a quote of 4+ words';
     return null;
   }
-  const pickQ = found.find(f => f.exact) || (want ? found.find(f => closeQuote_(quoteNorm_(f.text), want)) : null) ||
-    (found.length === 1 ? found[0] : null);
+  const pickQ = found.find(f => f.exact) || found.find(f => closeQuote_(quoteNorm_(f.text), want));
   if (!pickQ) {
     QUOTE_WHY_ = 'the writer\'s quote matches none of the headline quotes';
+    return null;
+  }
+  if (english && INSULT_WORDS.test(pickQ.text)) {
+    QUOTE_WHY_ = 'the quote is an insult';
     return null;
   }
   return { text: pickQ.text, by: by.slice(0, 60), byEn: String(written.quote_by_en || (english ? by : '')).trim().slice(0, 60),
     source: pickQ.source };
 }
 
-const SPEAKER_TITLES = /^(PM|CM|Minister|Union|Chief|President|Prime|Leader|MP|MLA|Captain|Coach|Former|Ex|Mr|Mrs|Ms|Dr|Shri|Smt|Actor|Actress|Star|Skipper|Batter|Pacer|Spinner|Director|CEO|Founder|Chairman|Governor|Judge|Justice|Scientist|Professor|Prof|Sir|Lord|King|Queen|Prince)$/;
-
-/** The person named next to a quote in an English headline: "'...': Name verb" or "Name says '...'", or ''. */
-function headlineSpeaker_(research) {
-  const NAME = "((?:[A-Z][A-Za-z.'\\u2019-]+ ){0,3}[A-Z][A-Za-z.'\\u2019-]+)";
-  for (const h of research.headline_sources || []) {
-    const title = String(h.title || '').replace(/\s+-\s+[^-]+$/, ''); // outlet name after the last " - "
-    if (/[\u0900-\u097f]/.test(title)) continue;
-    for (const m of quoteSpans_(title, true)) {
-      if (quoteNorm_(m.text).split(' ').length < 4) continue;
-      const after = title.slice(title.indexOf(m.whole) + m.whole.length);
-      const before = title.slice(0, title.indexOf(m.whole));
-      const a = new RegExp('^\\s*[:,\\u2013\\u2014-]?\\s*(?:says |said )?' + NAME).exec(after);
-      const b = new RegExp(NAME + '\\s+(?:says|said|tells|told|on|to)\\s*[:,]?\\s*$').exec(before);
-      const raw = (a && a[1]) || (b && b[1]) || '';
-      const words = raw.split(' ').filter(w => !SPEAKER_TITLES.test(w.replace(/[.']+$/, '')));
-      // A name is 2-3 words; stop at the first word that is a verb in lower case is already done by the capital rule.
-      if (words.length >= 2) return words.slice(0, 3).join(' ').replace(/['\u2019]s$/, '');
-    }
+/**
+ * True when the headline names the person as the one spoken about, not the speaker: "Rohit Sharma slammed by former
+ * selector", "Virat Kohli gets blunt advice from Australia great", "Rahul Gandhi attacked by BJP spokesperson".
+ */
+function spokenAbout_(rest, names) {
+  const words = String(rest).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const PASSIVE = /^(by|gets?|got|receives?|received|faces?|faced|slammed|attacked|criticised|criticized|trolled|targeted|blasted|told|asked|warned|advised|mocked|questioned|hit|accused|called|labelled|labeled|branded|urged|praised|hailed|backed|defended|from|after)$/;
+  for (let i = 0; i < words.length; i++) {
+    if (names.indexOf(words[i]) < 0) continue;
+    let j = i + 1;
+    while (j < words.length && names.indexOf(words[j]) >= 0) j++;
+    // the next two words after the name: "slammed by", "gets blunt advice", "attacked by"
+    if (words.slice(j, j + 2).some(w => PASSIVE.test(w)) && !/^(says?|said|reveals?|tells?|on)$/.test(words[j] || '')) return true;
   }
-  return '';
+  return false;
 }
+
+/** Insults that make a quote card unfit (the writer is told to skip them too). */
+const INSULT_WORDS = /\b(liars?|thie(f|ves)|idiots?|traitors?|shameless|stupid|fools?|morons?|bastards?|scum|anti-nationals?|chors?|jokers?|clowns?|terrorists?|pigs?|dogs?)\b/i;
 
 /** Two quotes that share at least 80% of their words (a small slip in the writer's copy). */
 function closeQuote_(a, b) {

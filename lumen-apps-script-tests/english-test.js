@@ -134,7 +134,7 @@ t('English quote: exact words in quotation marks, with the speaker named in the 
   assert.ok(q3 && q3.byEn === 'Yair Lapid', JSON.stringify(q3));
 });
 t('English quote: the words always come from the headline, never from the writer', () => {
-  const q = vq({ quote: 'We will never back down from the fight', quote_by: 'Rahul Gandhi' },
+  const q = vq({ quote: 'We will not back down from the fight', quote_by: 'Rahul Gandhi' },
     ["'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV"]);
   assert.strictEqual(q.text, 'We will not back down from this fight');
   const two = ["'We will not back down from this fight': Rahul Gandhi at Delhi rally - NDTV",
@@ -142,15 +142,21 @@ t('English quote: the words always come from the headline, never from the writer
   assert.strictEqual(vq({ quote: 'The people of India are with us', quote_by: 'Rahul Gandhi' }, two).text, 'the people of India are with us');
   assert.strictEqual(vq({ quote: 'Something he never said at all', quote_by: 'Rahul Gandhi' }, two), null);
 });
-t('English quote: the speaker is read from the headline when the writer names nobody', () => {
+t('English quote: never guessed when the writer gives no quote or speaker; real headlines work', () => {
+  assert.strictEqual(vq({ quote: '', quote_by: '' }, ["'Only those 20 players': Shubman Gill reveals India's ODI World Cup plan - TOI"]), null);
   const real = [["'Only those 20 players': Shubman Gill reveals India's ODI World Cup plan - The Times of India", 'Shubman Gill', 'Only those 20 players'],
-    ["'I'm in love with my team' - Hansi Flick hails Barcelona after Real Sociedad win - Barca Blaugranes", 'Hansi Flick', "I'm in love with my team"],
-    ['PM Narendra Modi says \u201cIndia will lead the world in AI\u201d - NDTV', 'Narendra Modi', 'India will lead the world in AI']];
+    ["'I'm in love with my team' - Hansi Flick hails Barcelona after Real Sociedad win - Barca Blaugranes", 'Hansi Flick', "I'm in love with my team"]];
   real.forEach(([t, who, words]) => {
-    const q = vq({ quote: '', quote_by: '' }, [t]);
-    assert.ok(q && q.by === who && q.byEn === who && q.text === words, JSON.stringify(q));
+    const q = vq({ quote: words, quote_by: who, quote_by_en: who }, [t]);
+    assert.ok(q && q.by === who && q.text === words, JSON.stringify(q));
   });
-  assert.strictEqual(vq({ quote: '', quote_by: '' }, ['Three Observations from Bayern Munich - Bavarian Football Works']), null);
+});
+t('English quote: no card when the headline names the person spoken about, or for an insult', () => {
+  [["'Worst captain India ever had': Rohit Sharma slammed by former selector - NDTV", 'Worst captain India ever had', 'Rohit Sharma'],
+    ["'He should retire right now': Virat Kohli gets blunt advice from Australia great - Cricinfo", 'He should retire right now', 'Virat Kohli'],
+    ["'You have failed the country': Rahul Gandhi attacked by BJP spokesperson - The Hindu", 'You have failed the country', 'Rahul Gandhi'],
+    ["'You are a shameless liar and thief': Rahul Gandhi hits out at minister - NDTV", 'You are a shameless liar and thief', 'Rahul Gandhi']]
+    .forEach(([t, words, who]) => assert.strictEqual(vq({ quote: words, quote_by: who, quote_by_en: who }, [t]), null, t));
 });
 t('English quote: no card for an unnamed speaker or a Hindi headline', () => {
   assert.strictEqual(vq({ quote: 'We will not back down from this fight', quote_by: 'Rahul Gandhi' },
