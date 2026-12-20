@@ -10,6 +10,7 @@ vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }));
 vm.runInContext('var __recent = []; logRows_ = function () { return __recent; }; unique_ = function (a) { return Array.from(new Set(a)); }; nowIst_ = function () { return "202612200100"; };', ctx);
 const ev = code => vm.runInContext(code, ctx);
+ev("CFG.NEWS_LANG_MODE = 'auto';"); // these tests check the state-language rule (English-only mode: english-test.js)
 ev('CFG.QG_FIX_ONLY = false;'); // the gate tests below check what it would stop
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok - ' + name); };
 const lang = (title, others) => ev('newsLanguageFor_')(title, others || []);

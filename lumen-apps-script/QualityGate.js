@@ -25,7 +25,8 @@ var QG = (function () {
     REQUIRE_APPROVAL_FOR_SENSITIVE: true,
     QUIET_HOURS_ON: true,
     MAX_LATIN_WORD_SHARE: 0.30,
-    NEUTRAL_QUESTION: 'इस ख़बर पर आपकी क्या राय है?'
+    NEUTRAL_QUESTION: 'इस ख़बर पर आपकी क्या राय है?',
+    NEUTRAL_QUESTION_EN: 'What do you think about this news?'
   };
 
   // 1) Jaani-pehchaani galtiyan -> sahi roop (pichhli posts mein yahi chhapi thi)
@@ -68,11 +69,17 @@ var QG = (function () {
   var SENSITIVE = ['FIR', 'अदालत', 'कोर्ट', 'सुप्रीम कोर्ट', 'हाई कोर्ट', 'गिरफ्तार', 'हत्या', 'रेप', 'बलात्कार',
     'दुष्कर्म', 'मौत', 'मारे गए', 'शव', 'लाश', 'चुनाव', 'BJP', 'बीजेपी', 'भाजपा', 'कांग्रेस', 'Congress',
     'सपा', 'समाजवादी', 'मोदी', 'राहुल गांधी', 'सोनिया', 'योगी', 'अखिलेश', 'ओवैसी', 'RSS', 'दंगा', 'मंदिर',
-    'मस्जिद', 'धर्म', 'आतंक', 'हमला', 'नवजात', 'आत्महत्या'];
+    'मस्जिद', 'धर्म', 'आतंक', 'हमला', 'नवजात', 'आत्महत्या',
+    // English posts (user, 20 Dec 2026: "ab keval english me news")
+    'court', 'Supreme Court', 'High Court', 'arrested', 'arrest', 'murder', 'murdered', 'rape', 'killed', 'dead', 'death',
+    'body', 'election', 'elections', 'Modi', 'Rahul Gandhi', 'Sonia', 'Yogi', 'Akhilesh', 'Owaisi', 'riot', 'riots',
+    'temple', 'mosque', 'religion', 'religious', 'terror', 'terrorist', 'attack', 'newborn', 'suicide'];
 
   // 7) Jhukav wale sawal (sanvedansheel post mein neutral sawal se badle jaate hain)
   var LOADED = ['उत्पीड़न', 'साज़िश', 'साजिश', 'झूठ', 'सच हैं', 'सच है?', 'देशद्रोह', 'भरोसेमंद', 'बदले की',
-    'विचार बदलते', 'हिंसा का कारण', 'हिंसा बढ़ेगी'];
+    'विचार बदलते', 'हिंसा का कारण', 'हिंसा बढ़ेगी',
+    'harassment', 'conspiracy', 'lies', 'is it true', 'traitor', 'anti-national', 'trustworthy', 'revenge', 'vendetta',
+    'cause violence', 'violence increase'];
 
   // 8) Photo credit jo khabar se mel nahi khate (credit -> kis shabd ke bina sandehjanak)
   var SUSPECT_CREDITS = [
@@ -91,7 +98,8 @@ var QG = (function () {
   }
   var STOP = {};
   ('के का की को में से ने पर और है हैं था थी थे हो गया गई गए दिया किया करने कर रहा रही रहे यह वह इस उस एक भी '
-    + 'लिए साथ बाद तक तो ही अब कहा बताया नहीं क्या कौन क्यों कैसे the of and to in on for a is').split(' ')
+    + 'लिए साथ बाद तक तो ही अब कहा बताया नहीं क्या कौन क्यों कैसे the of and to in on for a is '
+    + 'this that these with from after before over into says said will what when where which who why how than').split(' ')
     .forEach(function (w) { STOP[w] = 1; });
   function keyTokens(s) { return tokens(s).filter(function (t) { return !STOP[t]; }); }
 
@@ -112,6 +120,48 @@ var QG = (function () {
   var SUFFIX = /(ियों|ाओं|ों|ें|ाएं|ाएँ|ियाँ|ी|ा|े|ि|ो|ं|ँ|s)$/;
   function stem(t) { return t.replace(SUFFIX, ''); }
 
+  // English endings: India / Indian / India's, Pakistan / Pakistani, Test / Tests are one word, not a misspelling.
+  var EN_ENDINGS = ["'s", '’s', 's', 'es', 'n', 'ns', 'an', 'ans', 'ian', 'ians', 'i', 'is', 'ese', 'ed', 'd', 'ing'];
+  function sameEnWord(a, b) {
+    if (a === b) return true;
+    var long = a.length > b.length ? a : b, short = long === a ? b : a;
+    if (long.indexOf(short) !== 0) return false;
+    return EN_ENDINGS.indexOf(long.slice(short.length)) !== -1;
+  }
+
+  /**
+   * English names in `text` (words of 4+ letters that start with a capital) that are not in the source but one or two
+   * letters off a source word with the same first letter: [[word as written, source spelling], ...]. The source
+   * spelling keeps the source's capitals (Netanyhu → Netanyahu).
+   */
+  function latinNearMisses(text, sourceText) {
+    var srcWords = {}, out = [], seen = {};
+    (String(sourceText).match(/[A-Za-z][A-Za-z'’-]+/g) || []).forEach(function (w) {
+      var k = w.toLowerCase();
+      if (!srcWords[k] || /^[A-Z]/.test(w)) srcWords[k] = w;
+    });
+    var keys = Object.keys(srcWords);
+    (String(text).match(/[A-Za-z][A-Za-z'’-]+/g) || []).forEach(function (w) {
+      var k = w.toLowerCase();
+      if (!/^[A-Z]/.test(w) || w.length < 4 || seen[k] || srcWords[k] || STOP[k]) return;
+      seen[k] = 1;
+      for (var i = 0; i < keys.length; i++) {
+        if (sameEnWord(keys[i], k)) return;
+      }
+      for (i = 0; i < keys.length; i++) {
+        var s = keys[i];
+        if (Math.abs(s.length - k.length) > 2 || s[0] !== k[0]) continue;
+        var d = lev(k, s), lim = k.length >= 7 ? 2 : 1;
+        if (d > 0 && d <= lim) {
+          var good = srcWords[s];
+          out.push([w, /^[A-Z]/.test(good) ? good : good.charAt(0).toUpperCase() + good.slice(1)]);
+          return;
+        }
+      }
+    });
+    return out;
+  }
+
   // Srot mein na milne wale lekin srot ke kisi shabd se bahut milte-julte shabd (naam bigadne ka sanket)
   function nearMisses(text, sourceText) {
     return nearMissPairs(text, sourceText).map(function (pr) { return pr[0] + ' (स्रोत में: ' + pr[1] + ')'; });
@@ -121,9 +171,11 @@ var QG = (function () {
   function nearMissPairs(text, sourceText) {
     if (!sourceText) return [];
     var src = {}, out = [], seen = {};
-    keyTokens(sourceText).forEach(function (t) { src[t] = 1; });
+    keyTokens(sourceText).forEach(function (t) { if (/[\u0900-\u097F]/.test(t)) src[t] = 1; });
     var srcList = Object.keys(src);
+    latinNearMisses(text, sourceText).forEach(function (pr) { out.push(pr); });
     keyTokens(text).forEach(function (t) {
+      if (!/[\u0900-\u097F]/.test(t)) return; // English words: latinNearMisses
       if (src[t] || seen[t] || t.length < 4 || /^[0-9]+$/.test(t)) return;
       seen[t] = 1;
       var st = stem(t);
@@ -163,7 +215,8 @@ var QG = (function () {
   function has(text, list) {
     var hits = [];
     list.forEach(function (w) {
-      var re = new RegExp('(^|[^\u0900-\u097FA-Za-z])' + esc(w) + '(?=(ों|ें|ियों|ी|े|ा|ो)?([^\u0900-\u097FA-Za-z]|$))');
+      var re = new RegExp('(^|[^\u0900-\u097FA-Za-z])' + esc(w) + '(?=(ों|ें|ियों|ी|े|ा|ो)?([^\u0900-\u097FA-Za-z]|$))',
+        /[\u0900-\u097F]/.test(w) ? '' : 'i');
       if (re.test(text)) hits.push(w);
     });
     return hits;
@@ -201,6 +254,9 @@ var QG = (function () {
   // Ye naam sanvedansheel shabd jaise dikhte hain par vishay rajneeti nahi (ललित मोदी, US Congress)
   var SENSITIVE_EXCEPT = ['ललित मोदी', 'Lalit Modi', 'अमेरिकी कांग्रेस', 'US Congress', 'अमेरिकी संसद'];
 
+  /** The neutral question in the language of the question it replaces. */
+  function neutralFor(q) { return /[\u0900-\u097F]/.test(q) ? CONFIG.NEUTRAL_QUESTION : CONFIG.NEUTRAL_QUESTION_EN; }
+
   function fixQuestions(caption, sensitive, fixes) {
     var lines = caption.split('\n'), seenQ = {}, out = [];
     lines.forEach(function (line) {
@@ -209,7 +265,7 @@ var QG = (function () {
       if (isQ) {
         if (sensitive && has(l, LOADED).length) {
           fixes.push('झुका हुआ सवाल बदला: "' + l + '"');
-          line = CONFIG.NEUTRAL_QUESTION; l = line;
+          line = neutralFor(l); l = line;
         }
         if (seenQ[l] && l.length > 12) { fixes.push('दोहराया सवाल हटाया: "' + l + '"'); return; }
         seenQ[l] = 1;
@@ -252,7 +308,7 @@ var QG = (function () {
       (questionFields || []).forEach(function (k) {
         if (typeof story[k] === 'string' && has(story[k], LOADED).length) {
           add(['झुका हुआ सवाल बदला: "' + story[k] + '"']);
-          story[k] = CONFIG.NEUTRAL_QUESTION;
+          story[k] = neutralFor(story[k]);
         }
       });
     }
@@ -346,7 +402,7 @@ var QG = (function () {
     // Hinglish
     var words = norm(caption.replace(/#\S+/g, '').replace(/(स्रोत|फ़ोटो)\s*:[^\n]*/g, '')).split(/\s+/);
     var latin = words.filter(function (w) { return /^[A-Za-z][A-Za-z'.-]+$/.test(w); }).length;
-    if (words.length > 20 && latin / words.length > CONFIG.MAX_LATIN_WORD_SHARE) {
+    if ((!p.lang || p.lang === 'hi') && words.length > 20 && latin / words.length > CONFIG.MAX_LATIN_WORD_SHARE) {
       warnings.push('बहुत अंग्रेज़ी शब्द (' + Math.round(100 * latin / words.length) + '%); सरल हिंदी बेहतर');
     }
 

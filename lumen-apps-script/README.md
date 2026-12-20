@@ -209,3 +209,24 @@ Keys कभी code में नहीं, सिर्फ़ Script properties
 
 `.clasp.json` GitHub पर नहीं है (उसमें live script का ID है)। नई जगह से काम करना हो तो `.clasp.json.example` को
 `.clasp.json` नाम से copy करके अपना `scriptId` डालें। ध्यान रहे: `clasp push` सीधे live script बदलता है।
+
+## Sirf English news (20 Dec 2026)
+
+Alok: "groq hindi sahi se nahi likh sakta, ab keval english me news". `CFG.NEWS_LANG_MODE: 'english'` (Config.js):
+
+- **Khabar kahan se:** wahi do Google News page, English (India) mein: `CFG.MAIN_NEWS_FEEDS_EN` (Top stories, Sports;
+  backup: Google News India top stories aur sports). Writer naam English headlines se copy karta hai, anuvaad nahi.
+  `checkNewsFeeds()` chala kar dekhein ki har page kya de raha hai.
+- **Har post English mein:** news aur tech dono; slides, caption, labels (Latest, Follow, Swipe for the full story),
+  hashtag `#LatestNews`. Hindi shirshak (head_hi) ab nahi maanga jaata.
+- **Reel/photo/album:** pehle jaisa, khabar ke hisaab se (NewsStyles.js).
+- **Quote card:** sirf Hindi mein tha, isliye English mode mein nahi banta.
+- **Quality Gate, sirf sudhare (QG_FIX_ONLY):** English naam jo Google News headline se 1-2 akshar alag ho, headline ki
+  spelling se badla jaata hai (Netanyhu → Netanyahu), sirf 5+ akshar ke shabd; India/Indian, Pakistan/Pakistani jaise
+  roop galti nahi maane jaate. Sanvedansheel khabar mein jhuka sawal ("Is this a conspiracy?") tatasth English sawal se
+  badalta hai. "Bahut angrezi shabd" wali note English post par nahi lagti.
+- **Slides:** English text ki chaudai Noto Sans ke har akshar ki naapi chaudai se (Render.js LATIN_EM); Hindi/Ved slides
+  ka layout nahi badla.
+- **Preview:** `previewEnglishPost()`: agli khabar asli post ki tarah (research, likhna, photo, gate) bana kar slides
+  Drive folder "english-preview" mein; kuch post nahi hota, log sheet mein kuch nahi judta. Har run agli khabar leta hai.
+- **Wapas Hindi:** `NEWS_LANG_MODE: 'hindi'` (pehle jaisa) ya `'auto'` (rajya ki bhasha), phir `clasp --user lumen push`.

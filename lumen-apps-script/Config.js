@@ -93,9 +93,10 @@ const CFG = {
   // jis rajya se judi ho uski bhasha me jaye, internatioal news english me".
   // NEWS_STYLE_MODE 'auto': the story decides (decideNewsStyle_, NewsStyles.js); 'pattern': NEWS_STYLE_PATTERN in turn.
   // NEWS_LANG_MODE 'auto': state news in the state's language, international news in English, the rest in Hindi
-  // (newsLanguageFor_, NewsLang.js); 'hindi': every post in Hindi.
+  // (newsLanguageFor_, NewsLang.js); 'hindi': every post in Hindi; 'english': every post in English, with the news taken
+  // from MAIN_NEWS_FEEDS_EN (user, 20 Dec 2026: "groq hindi sahi se nahi likh sakta, ab keval english me news").
   NEWS_STYLE_MODE: 'auto',
-  NEWS_LANG_MODE: 'auto',
+  NEWS_LANG_MODE: 'english',
   QG_QUIET_HOURS: false,
   // User, 20 Dec 2026: "Bina photo ke koi reel nahi jayegi. Agar kisi khabar ki photo na mile, to wo khabar post mat karo."
   NEWS_WITHOUT_PHOTO: false,
@@ -177,6 +178,21 @@ const CFG = {
       backup: 'https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi',
     },
     { name: 'खेल', url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtaHBHZ0pKVGlnQVAB?hl=hi&gl=IN&ceid=IN:hi' },
+  ],
+  // The same two pages in English (India edition), used when NEWS_LANG_MODE is 'english': the writer then copies the
+  // names from English headlines and does not translate. Backups: Google News India top stories and sports in English.
+  // Run checkNewsFeeds() to see what each page gives.
+  MAIN_NEWS_FEEDS_EN: [
+    {
+      name: 'Top stories',
+      url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFZxYUdjU0FtVnVHZ0pKVGlnQVAB?hl=en-IN&gl=IN&ceid=IN:en',
+      backup: 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en',
+    },
+    {
+      name: 'Sports',
+      url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtVnVHZ0pKVGlnQVAB?hl=en-IN&gl=IN&ceid=IN:en',
+      backup: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-IN&gl=IN&ceid=IN:en',
+    },
   ],
   PHOTO_BUDGET_S: 100,
 

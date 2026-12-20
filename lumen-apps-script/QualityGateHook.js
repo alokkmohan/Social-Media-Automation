@@ -31,7 +31,9 @@ function qualityGateFix_(story, research) {
   // headlines' spelling everywhere (नेतनयाहू → नेतन्याहू), instead of stopping the post.
   if (CFG.QG_FIX_ONLY) {
     const src = ((research && research.headlines) || []).join('\n');
-    QG.nearMissPairs(String(story.head || '') + '\n' + String(story.hook || ''), src).filter(p => /[\u0900-\u097f]/.test(p[0])).forEach(([bad, good]) => {
+    // English names too (Netanyhu → Netanyahu), but only words of 5+ letters, so short words are never swapped.
+    QG.nearMissPairs(String(story.head || '') + '\n' + String(story.hook || ''), src)
+      .filter(p => /[\u0900-\u097f]/.test(p[0]) || p[0].length >= 5).forEach(([bad, good]) => {
       const re = new RegExp('(^|[^\\u0900-\\u097FA-Za-z])' + bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^\\u0900-\\u097FA-Za-z]|$)', 'g');
       let hit = false;
       QG_TEXT_FIELDS.forEach(f => {
@@ -73,11 +75,12 @@ function qualityGateReview_(story, research, pick) {
   const r = QG.reviewPost({
     headline: story.head, hook: story.hook, caption: story.caption, extraText: slides + '\n' + (story.head_hi || ''),
     sourceText: sourceText, sources: story.sources || [],
-    checkHeadline: story.lang && story.lang !== 'hi' ? (story.head_hi || '') : '',
+    checkHeadline: needsHeadHi_(story.lang) ? (story.head_hi || '') : '', lang: story.lang || 'hi',
     photoCredits: (story.photo_credits || []).join('; '), postedAt: new Date(), recent: qgRecent_(), approved: false,
   });
-  // A post in another language must carry its Hindi headline, or its names cannot be checked.
-  if (story.lang && story.lang !== 'hi' && !story.head_hi) {
+  // A post in another language must carry its Hindi headline, or its names cannot be checked (not in English-only mode,
+  // where the Google News headlines are English: NewsLang.js needsHeadHi_).
+  if (needsHeadHi_(story.lang) && !story.head_hi) {
     r.reasons.push('हिंदी शीर्षक (head_hi) नहीं मिला, इसलिए नाम जाँचे नहीं जा सके');
     if (r.action === 'POST') r.action = 'HOLD';
   }

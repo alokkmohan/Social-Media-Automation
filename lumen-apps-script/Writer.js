@@ -44,7 +44,7 @@ function storySchema_(news, lang) {
   // Quotes only in Hindi (they are checked word for word against Hindi headlines); other languages also give the
   // headline in Hindi (head_hi), so that the names can be checked against the Hindi Google News headlines.
   const extra = (news && (!lang || lang === 'hi') ? ['quote', 'quote_by', 'quote_by_en'] : [])
-    .concat(lang && lang !== 'hi' ? ['head_hi'] : []);
+    .concat(needsHeadHi_(lang) ? ['head_hi'] : []);
   extra.forEach(f => { props[f] = { type: 'STRING' }; });
   const all = ['event_date'].concat(STORY_FIELDS, extra);
   return { type: 'OBJECT', properties: props, required: all, propertyOrdering: all };
@@ -484,10 +484,12 @@ const QUOTE_RULES = `
 
 /** The story's Hindi headlines, given to the writer only so that names are copied from them instead of re-spelled. */
 function nameGuide_(research) {
-  const list = (research.headlines || []).filter(t => /[\u0900-\u097f]/.test(t));
+  // English-only mode: the Google News headlines are English, so the names are copied from them.
+  const english = research.lang === 'en' && !needsHeadHi_('en');
+  const list = (research.headlines || []).filter(t => english ? !/[\u0900-\u097f]/.test(t) && /[A-Za-z]/.test(t) : /[\u0900-\u097f]/.test(t));
   if (!list.length) return '';
   return `
-Hindi headlines of this story in other outlets. Use them for SPELLING ONLY, not as facts: write every name of a person, place, team or party letter by letter as it is written here, never your own spelling or a translation:
+${english ? 'English' : 'Hindi'} headlines of this story in other outlets. Use them for SPELLING ONLY, not as facts: write every name of a person, place, team or party letter by letter as it is written here, never your own spelling or a translation:
 ${list.map(t => '- ' + t).join('\n')}
 `;
 }
@@ -500,8 +502,8 @@ function langStyleRules_(flexible, lang) {
   return rules
     .replace(/- Simple everyday Hindi in Devanagari[^\n]*/,
       `- Write EVERY text field (head, head_marked, sub, pill, cards, titles, q, hook, caption fields) in simple everyday ${name}${lang === 'en' ? '' : ' in its own script'}, like a friend explaining; not in Hindi. Keep common tech words and brand names in English script. Numbers as digits. Never exaggerate beyond the facts. No long dashes, no emojis, no links.
-- Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling' : `written in ${name} script as people of that state write them`}; never a different person or place.
-- head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.`)
+- Names of people, places, teams and parties: ${lang === 'en' ? 'their usual English spelling, as in the headlines above' : `written in ${name} script as people of that state write them`}; never a different person or place.${needsHeadHi_(lang) ? `
+- head_hi: the same headline as head, in Hindi (Devanagari), with every name copied letter by letter from the Hindi headlines above.` : ''}`)
     .replace('pill: a 1-2 word topic label, e.g.', `pill: a 1-2 word topic label in ${name}, like these Hindi ones:`)
     .replace('background_title: a short question like "हुआ क्या था?"', `background_title: a short question in ${name} like "What happened?"`)
     .replace('not "क्या यह राजनीतिक उत्पीड़न है?"', 'not "is this political harassment?"');

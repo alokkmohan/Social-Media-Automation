@@ -400,7 +400,8 @@ function prepareStory_(pick, opts) {
   // Reels: as many cards (and slides) as the story's details need.
   const flexible = single && CFG.HOURLY_AS_REEL;
   // Language (NewsLang.js): state news in the state's language, international news in English, the rest in Hindi.
-  const langInfo = flexible ? newsLanguageFor_(pick.title, research.headlines.slice(1)) : { lang: 'hi', why: 'tech' };
+  const langInfo = flexible ? newsLanguageFor_(pick.title, research.headlines.slice(1))
+    : { lang: newsLangMode_() === 'english' ? 'en' : 'hi', why: 'tech' };
   const lang = langInfo.lang;
   research.lang = lang;
   research.lang_why = langInfo.why;
